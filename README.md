@@ -42,12 +42,9 @@ web/              # incluye sqlite3.wasm y drift_worker.js para Drift en web
 ```
 
 Estado: Riverpod 3 (sin generación de código). Navegación: go_router.
-UI: `package:flutter/material.dart` (Material 3).
-
-> Flutter 3.47+ marca `package:flutter/material.dart` como obsoleto en favor
-> de `package:material_ui`. El proyecto usa `flutter/material.dart` por
-> decisión explícita; cada import lleva `// ignore: deprecated_member_use`
-> para que `flutter analyze` quede limpio.
+UI: `package:material_ui/material_ui.dart` (Material 3). Desde Flutter 3.47,
+Material se distribuye como el paquete `material_ui` y
+`package:flutter/material.dart` está marcado como obsoleto; no lo importes.
 
 ## Primeros pasos
 
