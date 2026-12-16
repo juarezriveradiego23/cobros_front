@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Generar código (Drift)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Verificar que el código generado está al día
+        run: git diff --exit-code -- '*.g.dart'
+
+      - run: flutter analyze
+
+      - run: flutter test

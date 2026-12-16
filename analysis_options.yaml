@@ -14,6 +14,11 @@ analyzer:
     - build/**
     - android/**
     - web/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
+    - lib/**/*.g.dart
 
 linter:
   # The lint rules applied to this project can be customized in the
