@@ -1,7 +1,4 @@
-// Se usa package:flutter/material.dart por decisión del proyecto, aunque
-// Flutter 3.47+ lo marca como obsoleto en favor de package:material_ui.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Temas Material 3 de la aplicación.
 abstract final class AppTheme {
