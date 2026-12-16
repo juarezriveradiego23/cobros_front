@@ -46,3 +46,14 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Flutter (legacy plugin list)
+.flutter-plugins
+
+# Configuración local y secretos (no versionar)
+config/*.local.json
+.env
+.env.*
+
+# Notas internas de agentes
+.agents/
