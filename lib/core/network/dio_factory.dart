@@ -9,10 +9,10 @@ Dio createDio(String baseUrl) {
       baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 5),
       receiveTimeout: const Duration(seconds: 5),
-      headers: const {
-        Headers.acceptHeader: Headers.jsonContentType,
-        Headers.contentTypeHeader: Headers.jsonContentType,
-      },
+      // Sin Content-Type por defecto: en web, un GET con ese header obliga al
+      // navegador a hacer un preflight OPTIONS. Dio lo agrega solo cuando la
+      // petición lleva un cuerpo JSON.
+      headers: const {Headers.acceptHeader: Headers.jsonContentType},
     ),
   );
 }
