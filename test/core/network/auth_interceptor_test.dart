@@ -1,9 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cobros_front/core/network/api_error.dart';
 import 'package:cobros_front/core/network/auth_interceptor.dart';
+import 'package:cobros_front/core/network/client_kind.dart';
 import 'package:cobros_front/core/network/dio_factory.dart';
 import 'package:cobros_front/core/security/access_token_holder.dart';
+import 'package:cobros_front/core/security/token_storage.dart';
+import 'package:cobros_front/features/auth/data/session_api.dart';
+import 'package:cobros_front/features/auth/data/token_refresher.dart';
 
 import '../../helpers/routing_http_adapter.dart';
 
@@ -104,6 +109,82 @@ void main() {
     expect(h.adapter.count('GET', _dataPath), 3);
     expect(h.sessionExpiredCalls, 1);
   });
+
+  for (final (label, failure) in [
+    ('sin red', const FakeResponse.networkError()),
+    ('con 503', const FakeResponse(503, {'statusCode': 503})),
+  ]) {
+    test('refresh $label: la sesión sigue, el refresh se conserva y se propaga '
+        'el error', () async {
+      final adapter = RoutingHttpAdapter();
+      final holder = AccessTokenHolder()..token = 'viejo';
+      final storage = InMemoryTokenStorage('refresh-guardado');
+      var sessionExpiredCalls = 0;
+      var refreshFails = true;
+      adapter.on(
+        'POST',
+        _refreshPath,
+        (_) => refreshFails
+            ? failure
+            : const FakeResponse(200, {
+                'accessToken': 'nuevo',
+                'refreshToken': 'refresh-rotado',
+                'tokenType': 'Bearer',
+                'expiresIn': 900,
+              }),
+      );
+      adapter.on(
+        'GET',
+        _dataPath,
+        (options) => options.headers['Authorization'] == 'Bearer nuevo'
+            ? const FakeResponse(200, {'ok': true})
+            : const FakeResponse(401, {'statusCode': 401, 'message': 'no'}),
+      );
+      final refresher = TokenRefresher(
+        api: SessionApi(
+          createDio('http://api.test')..httpClientAdapter = adapter,
+        ),
+        storage: storage,
+        tokens: holder,
+        clientKind: ClientKind.native,
+      );
+      final dio = createDio('http://api.test')..httpClientAdapter = adapter;
+      dio.interceptors.add(
+        AuthInterceptor(
+          dio,
+          tokens: holder,
+          coordinator: RefreshCoordinator(
+            refresh: refresher.refresh,
+            onSessionExpired: () => sessionExpiredCalls++,
+          ),
+        ),
+      );
+
+      final error = await dio
+          .get<Object>(_dataPath)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+
+      expect(error, isA<DioException>());
+      expect((error as DioException).response?.statusCode, 401);
+      final cause = ApiError.fromDio(error);
+      expect(cause.statusCode, failure.networkError ? isNull : 503);
+      expect(cause.isNetwork, failure.networkError);
+      expect(sessionExpiredCalls, 0);
+      expect(storage.refreshToken, 'refresh-guardado');
+      expect(holder.token, 'viejo');
+
+      // Al volver el servidor, la siguiente petición renueva con el mismo
+      // refresh guardado.
+      refreshFails = false;
+      final response = await dio.get<Map<String, dynamic>>(_dataPath);
+      expect(response.statusCode, 200);
+      expect(adapter.last('POST', _refreshPath).data, {
+        'refreshToken': 'refresh-guardado',
+      });
+      expect(storage.refreshToken, 'refresh-rotado');
+      expect(sessionExpiredCalls, 0);
+    });
+  }
 
   test('un reintento con 401 se propaga sin renovar otra vez', () async {
     final h = _Harness(refreshSucceeds: true, dataAcceptsNew: false);

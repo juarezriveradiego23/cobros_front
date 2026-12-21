@@ -13,7 +13,10 @@ class ApiError implements Exception {
     this.isNetwork = false,
   });
 
+  /// Si el interceptor adjuntó la causa (la renovación no se pudo hacer), esa
+  /// causa es el error que ve el usuario.
   factory ApiError.fromDio(DioException e) {
+    if (e.error case final ApiError cause) return cause;
     final response = e.response;
     if (response == null) return const ApiError(isNetwork: true);
     final body = response.data;

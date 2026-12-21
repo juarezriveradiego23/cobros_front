@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import 'package:cobros_front/core/network/api_error.dart';
 import 'package:cobros_front/core/security/access_token_holder.dart';
 
 /// Renovación única de la sesión: todas las peticiones que fallan con 401 al
@@ -11,8 +12,10 @@ class RefreshCoordinator {
   final void Function() _onSessionExpired;
   Future<bool>? _inFlight;
 
-  /// `true` si hay un access token nuevo. Si la renovación falla, avisa a
-  /// `onSessionExpired` una sola vez, aunque la esperen varias peticiones.
+  /// `true` si hay un access token nuevo. Si la API rechazó la renovación,
+  /// avisa a `onSessionExpired` una sola vez, aunque la esperen varias
+  /// peticiones. Si no se pudo renovar (sin red, 5xx, 429) lanza la
+  /// [ApiError] sin cerrar la sesión, así el refresh guardado sigue sirviendo.
   Future<bool> refresh() =>
       _inFlight ??= _run().whenComplete(() => _inFlight = null);
 
@@ -20,6 +23,8 @@ class RefreshCoordinator {
     bool refreshed;
     try {
       refreshed = await _refresh();
+    } on ApiError {
+      rethrow;
     } catch (_) {
       refreshed = false;
     }
@@ -77,7 +82,14 @@ class AuthInterceptor extends Interceptor {
     var current = _tokens.token;
     // Si otra petición ya renovó, se reintenta directo con el token actual.
     if (current == null || 'Bearer $current' == sentWith) {
-      if (!await _coordinator.refresh()) return handler.next(err);
+      final bool refreshed;
+      try {
+        refreshed = await _coordinator.refresh();
+      } on ApiError catch (cause) {
+        // La sesión sigue: se propaga el 401 con la causa adjunta.
+        return handler.next(err.copyWith(error: cause));
+      }
+      if (!refreshed) return handler.next(err);
       current = _tokens.token;
       if (current == null) return handler.next(err);
     }
