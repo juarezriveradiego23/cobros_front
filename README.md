@@ -105,6 +105,18 @@ El seed de `cobros_api` (`npm run db:seed`) crea la organización `demo` con el
 usuario `admin` y el PIN de `SEED_ADMIN_PIN` de su `.env` (en `.env.example`:
 `246810`). En el primer inicio la app pide cambiar ese PIN.
 
+- El cambio de PIN tiene 3 pasos, indicados en pantalla ("Paso 1 de 3"):
+  1. el PIN actual, es decir, el PIN con el que se inició sesión (en el primer
+     inicio, el temporal que dio el administrador);
+  2. el PIN nuevo;
+  3. la confirmación del PIN nuevo.
+
+  "Atrás" regresa al paso anterior. Si el PIN actual no es correcto, la app
+  vuelve al paso 1 y avisa que el PIN nuevo no se guardó.
+- Con un usuario o PIN incorrecto el login solo dice "Usuario o PIN
+  incorrectos." (no indica cuántos intentos quedan). El aviso de bloqueo solo
+  aparece cuando la cuenta ya está bloqueada.
+
 - El PIN se captura con el teclado en pantalla o con el teclado físico. Los
   dígitos van al campo Usuario mientras tiene el foco; Enter pasa al PIN.
 - Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Un administrador

@@ -41,6 +41,36 @@ class _ChangePinPageState extends ConsumerState<ChangePinPage> {
     _Step.confirm => 'Confirma tu PIN nuevo',
   };
 
+  static String _detail(_Step step, {required bool temporary}) =>
+      switch (step) {
+        _Step.current =>
+          temporary
+              ? 'Es el PIN con el que acabas de iniciar sesión (el PIN '
+                    'temporal que te dio el administrador).'
+              : 'Es el PIN con el que acabas de iniciar sesión.',
+        _Step.fresh => 'Elige el PIN que usarás a partir de ahora.',
+        _Step.confirm => 'Escribe otra vez el PIN nuevo para confirmarlo.',
+      };
+
+  /// Regresa al paso anterior y descarta lo capturado en él.
+  void _goBack() {
+    if (_submitting) return;
+    setState(() {
+      _pin = '';
+      _error = null;
+      switch (_step) {
+        case _Step.current:
+          break;
+        case _Step.fresh:
+          _currentPin = '';
+          _step = _Step.current;
+        case _Step.confirm:
+          _newPin = '';
+          _step = _Step.fresh;
+      }
+    });
+  }
+
   void _addDigit(String digit) {
     if (_submitting || _pin.length >= _pinLength) return;
     setState(() => _pin += digit);
@@ -160,12 +190,45 @@ class _ChangePinPageState extends ConsumerState<ChangePinPage> {
                           textAlign: TextAlign.center,
                         ),
                       ),
+                    Text(
+                      'Paso ${_step.index + 1} de 3',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: 160,
+                      child: LinearProgressIndicator(
+                        value: (_step.index + 1) / _Step.values.length,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(_prompt(_step), style: theme.textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
-                      'Paso ${_step.index + 1} de 3',
-                      style: theme.textTheme.bodySmall,
+                      _detail(_step, temporary: user?.mustChangePin ?? false),
+                      textAlign: TextAlign.center,
                     ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        key: const Key('change-pin-error'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     PinDots(filled: _pin.length),
                     SizedBox(
@@ -185,29 +248,37 @@ class _ChangePinPageState extends ConsumerState<ChangePinPage> {
                       onBackspace: _backspace,
                       onClear: _clear,
                     ),
-                    const SizedBox(height: 16),
-                    if (_error != null)
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      )
-                    else
+                    if (_step != _Step.current) ...[
+                      const SizedBox(height: 16),
                       Text(
                         'El PIN nuevo debe tener 6 dígitos, no puede ser '
                         'seis dígitos iguales ni una secuencia consecutiva.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall,
                       ),
+                    ],
                     const SizedBox(height: 16),
-                    TextButton.icon(
-                      onPressed: _submitting
-                          ? null
-                          : () => ref
-                                .read(authControllerProvider.notifier)
-                                .logout(),
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Cerrar sesión'),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        if (_step != _Step.current)
+                          TextButton.icon(
+                            key: const Key('change-pin-back'),
+                            onPressed: _submitting ? null : _goBack,
+                            icon: const Icon(Icons.arrow_back),
+                            label: const Text('Atrás'),
+                          ),
+                        TextButton.icon(
+                          onPressed: _submitting
+                              ? null
+                              : () => ref
+                                    .read(authControllerProvider.notifier)
+                                    .logout(),
+                          icon: const Icon(Icons.logout),
+                          label: const Text('Cerrar sesión'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
