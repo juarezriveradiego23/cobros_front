@@ -92,7 +92,9 @@ void main() {
     await tester.enterText(_username, 'caja1');
     await tapPin(tester, '111111');
 
-    expect(find.textContaining('Usuario o PIN incorrectos'), findsOneWidget);
+    expect(find.text('Usuario o PIN incorrectos.'), findsOneWidget);
+    expect(find.textContaining('bloquea'), findsNothing);
+    expect(find.textContaining('intentos'), findsNothing);
     expect(filledDots(tester), 0);
     expect(find.text('Iniciar sesión'), findsOneWidget);
   });
