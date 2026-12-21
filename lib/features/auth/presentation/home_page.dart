@@ -1,0 +1,79 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
+
+/// Inicio provisional: datos de la sesión y accesos según permisos.
+class HomePage extends ConsumerWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Inicio')),
+      body: user == null
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(user.displayName, style: theme.textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Usuario'),
+                  subtitle: Text(user.username),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('Roles'),
+                  subtitle: Text(
+                    user.roles.isEmpty
+                        ? 'Sin roles'
+                        : user.roles.map((r) => r.name).join(', '),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.store_outlined),
+                  title: const Text('Sucursal'),
+                  subtitle: Text(user.branch?.name ?? 'Sin sucursal'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.business_outlined),
+                  title: const Text('Organización'),
+                  subtitle: Text(
+                    '${user.organization.name} (${user.organization.code})',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    if (user.can('users.read'))
+                      FilledButton.icon(
+                        onPressed: () => context.push('/users'),
+                        icon: const Icon(Icons.group_outlined),
+                        label: const Text('Usuarios'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/status'),
+                      icon: const Icon(Icons.monitor_heart_outlined),
+                      label: const Text('Estado del sistema'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () =>
+                          ref.read(authControllerProvider.notifier).logout(),
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Cerrar sesión'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}

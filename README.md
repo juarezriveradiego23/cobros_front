@@ -4,9 +4,10 @@ Cliente Flutter de la plataforma integral comercial (cobros). Corre en web,
 Android, Linux y Windows (iOS/macOS se compilan solo desde macOS). El backend
 vive en el repositorio hermano `cobros_api` (NestJS).
 
-Por ahora solo está la ambientación: estructura de carpetas, configuración,
-base de datos local (Drift) y una pantalla de diagnóstico que consulta
-`GET /api/v1/health` del backend.
+Incluye inicio de sesión con usuario y PIN de 6 dígitos, cambio obligatorio
+de PIN, un inicio provisional, la administración de usuarios (según
+permisos), la base de datos local (Drift) y una pantalla de diagnóstico
+("Estado del sistema") que consulta `GET /api/v1/health` del backend.
 
 ## Requisitos
 
@@ -27,11 +28,13 @@ lib/
   app/            # arranque: config (dart-define), router (go_router), theme
   core/
     database/     # Drift: AppDatabase (+ .g.dart generado y versionado)
-    network/      # Dio
-    security/     # flutter_secure_storage
+    network/      # Dio, AuthInterceptor (renovación única ante 401), ApiError
+    security/     # tokens: refresh en flutter_secure_storage, access en memoria
     sync/         # cola de sincronización offline (pendiente)
   features/
-    health/       # data / domain / presentation
+    auth/         # login, cambio de PIN, inicio, sesión (data / domain / presentation)
+    health/       # estado del sistema
+    users/        # administración de usuarios
   shared/         # widgets, models, extensions comunes
 assets/images/    # recursos (declararlos en pubspec.yaml cuando existan)
 config/           # archivos para --dart-define-from-file
@@ -61,12 +64,16 @@ generar y haz commit del `.g.dart`.
 
 ## Configuración (`--dart-define-from-file`)
 
-La URL del backend se inyecta en compilación:
+La URL del backend y el código de organización se inyectan en compilación:
 
-| Archivo | `API_BASE_URL` | Uso |
-| --- | --- | --- |
-| `config/dev.json` | `http://localhost:3000` | web, Linux, Windows |
-| `config/android-emulator.json` | `http://10.0.2.2:3000` | emulador de Android (10.0.2.2 es el `localhost` de la PC) |
+| Archivo | `API_BASE_URL` | `ORGANIZATION_CODE` | Uso |
+| --- | --- | --- | --- |
+| `config/dev.json` | `http://localhost:3000` | `demo` | web, Linux, Windows |
+| `config/android-emulator.json` | `http://10.0.2.2:3000` | `demo` | emulador de Android (10.0.2.2 es el `localhost` de la PC) |
+
+`ORGANIZATION_CODE` es solo el valor inicial del login. El último código con
+el que se inició sesión se guarda en el equipo (Drift, `device_config`) y
+tiene prioridad; se cambia con "Organización: demo · Cambiar".
 
 Para valores personales crea `config/<nombre>.local.json` (ignorado por git),
 por ejemplo con la IP de tu PC en la red para probar en un teléfono físico.
@@ -92,7 +99,44 @@ flutter run -d windows --dart-define-from-file=config/dev.json
 flutter run -d emulator-5554 --dart-define-from-file=config/android-emulator.json
 ```
 
-Comprobar el backend desde la terminal (sin abrir la app):
+## Iniciar sesión
+
+El seed de `cobros_api` (`npm run db:seed`) crea la organización `demo` con el
+usuario `admin` y el PIN de `SEED_ADMIN_PIN` de su `.env` (en `.env.example`:
+`246810`). En el primer inicio la app pide cambiar ese PIN.
+
+- El PIN se captura con el teclado en pantalla o con el teclado físico. Los
+  dígitos van al campo Usuario mientras tiene el foco; Enter pasa al PIN.
+- Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Un administrador
+  puede restablecer el PIN desde Usuarios → detalle → "Restablecer PIN"; el
+  usuario debe cambiarlo al entrar.
+- En nativo el refresh token se guarda cifrado (`flutter_secure_storage`); en
+  web vive en una cookie HttpOnly que Dart no lee. El access token solo vive
+  en memoria.
+
+**Web: usa una sola pestaña.** La cookie del refresh la comparten todas las
+pestañas. Si dos pestañas renuevan la sesión a la vez, la API lo toma como
+reutilización del token: cierra la sesión en ambas y deja un aviso
+`auth.refresh_token_reused` en la auditoría.
+
+## Validación web en Chrome
+
+1. Arranca la API (`npm run start:dev` en `cobros_api`) y luego
+   `flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json`.
+2. Inicia sesión. En DevTools → Application → Cookies → `http://localhost:3000`
+   debe aparecer `__Secure-cobros_rt` con HttpOnly, Secure y SameSite Strict.
+3. Si la cookie no aparece (algún navegador no guarda cookies `Secure` desde
+   `http://localhost`), arranca la API con `AUTH_COOKIE_SECURE=false` en su
+   `.env`. La cookie se llamará `cobros_rt` y no llevará `Secure`.
+4. Recargar la página debe mantener la sesión (refresh por cookie).
+5. En Network, `refresh` lleva `X-Cobros-Client: web` y la respuesta no trae
+   `refreshToken`.
+6. Cerrar sesión borra la cookie.
+7. Usa una sola pestaña: dos pestañas que renuevan a la vez cierran la sesión.
+
+## Comprobar el backend desde la terminal
+
+Sin abrir la app:
 
 ```bash
 dart run tool/check_health.dart                       # http://localhost:3000
@@ -132,11 +176,21 @@ Más detalles: <https://drift.simonbinder.eu/platforms/web/>.
 
 ```bash
 flutter test                                  # unitarias y de widgets
-flutter test integration_test -d linux        # en un dispositivo/escritorio
+flutter test integration_test -d linux --dart-define-from-file=config/dev.json
 ```
 
-Las pruebas de `HealthApi` usan un `HttpClientAdapter` falso
-(`test/helpers/fake_http_client_adapter.dart`), no requieren backend.
+`flutter test` no requiere backend: usa adaptadores HTTP falsos
+(`test/helpers/fake_http_client_adapter.dart`, `routing_http_adapter.dart`) y
+fakes del repositorio de sesión.
+
+`integration_test/` tiene dos pruebas:
+
+- `app_test.dart`: arranca la app sin backend y espera el login.
+- `auth_login_test.dart`: inicia sesión contra la API real (arráncala antes y
+  aplica el seed), acepta "Cambiar PIN" o "Inicio" y cierra sesión. No cambia
+  el PIN, así que se puede repetir. Credenciales por defecto `admin` /
+  `246810`; otras con `--dart-define=E2E_USERNAME=...` y
+  `--dart-define=E2E_PIN=...`.
 
 ## Trabajar en Windows
 

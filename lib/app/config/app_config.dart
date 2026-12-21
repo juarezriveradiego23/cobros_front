@@ -16,4 +16,11 @@ abstract final class AppConfig {
     'APP_ENV',
     defaultValue: 'dev',
   );
+
+  /// Código de organización por defecto en el login. El último código usado
+  /// con éxito (guardado en el dispositivo) tiene prioridad sobre este.
+  static const String organizationCode = String.fromEnvironment(
+    'ORGANIZATION_CODE',
+    defaultValue: 'demo',
+  );
 }
