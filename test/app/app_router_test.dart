@@ -9,9 +9,11 @@ import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
 import 'package:cobros_front/features/health/data/health_api.dart';
 import 'package:cobros_front/features/health/domain/health_status.dart';
 import 'package:cobros_front/features/health/presentation/health_providers.dart';
+import 'package:cobros_front/features/users/presentation/users_providers.dart';
 
 import '../helpers/auth_fakes.dart';
 import '../helpers/auth_fixtures.dart';
+import '../helpers/fake_users_api.dart';
 
 class _FakeHealthApi implements HealthApi {
   @override
@@ -65,7 +67,13 @@ void main() {
     ]);
     expect(location(container), '/login');
 
-    for (final path in ['/', '/change-pin']) {
+    for (final path in [
+      '/',
+      '/change-pin',
+      '/users',
+      '/users/new',
+      '/users/x',
+    ]) {
       container.read(appRouterProvider).go(path);
       await tester.pumpAndSettle();
       expect(location(container), '/login', reason: path);
@@ -102,7 +110,7 @@ void main() {
     );
     expect(location(container), '/change-pin');
 
-    for (final path in ['/', '/login']) {
+    for (final path in ['/', '/login', '/users']) {
       container.read(appRouterProvider).go(path);
       await tester.pumpAndSettle();
       expect(location(container), '/change-pin', reason: path);
@@ -142,5 +150,64 @@ void main() {
       find.text('Tu sesión expiró, inicia sesión de nuevo'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('AC 16: sin users.read, /users lleva al inicio sin "Usuarios"', (
+    tester,
+  ) async {
+    final container = await pumpCobrosApp(tester, [
+      ...authOverrides(FakeAuthRepository(restoreUser: testUser())),
+      usersApiProvider.overrideWithValue(FakeUsersApi()),
+    ]);
+
+    for (final path in ['/users', '/users/new', '/users/u-2']) {
+      container.read(appRouterProvider).go(path);
+      await tester.pumpAndSettle();
+      expect(location(container), '/', reason: path);
+    }
+    expect(find.text('Inicio'), findsOneWidget);
+    expect(find.text('Usuarios'), findsNothing);
+  });
+
+  testWidgets('AC 16: sin users.create, /users/new lleva a /users', (
+    tester,
+  ) async {
+    final container = await pumpCobrosApp(tester, [
+      ...authOverrides(
+        FakeAuthRepository(restoreUser: testUser(permissions: {'users.read'})),
+      ),
+      usersApiProvider.overrideWithValue(FakeUsersApi()),
+    ]);
+
+    container.read(appRouterProvider).go('/users/new');
+    await tester.pumpAndSettle();
+    expect(location(container), '/users');
+    expect(find.text('Nuevo usuario'), findsNothing);
+
+    container.read(appRouterProvider).go('/users/u-2');
+    await tester.pumpAndSettle();
+    expect(location(container), '/users/u-2');
+    expect(find.text('Detalle del usuario'), findsOneWidget);
+  });
+
+  testWidgets('con users.read se navega del inicio a la lista', (tester) async {
+    final container = await pumpCobrosApp(tester, [
+      ...authOverrides(
+        FakeAuthRepository(
+          restoreUser: testUser(permissions: allUserPermissions),
+        ),
+      ),
+      usersApiProvider.overrideWithValue(FakeUsersApi()),
+    ]);
+
+    await tester.tap(find.text('Usuarios'));
+    await tester.pumpAndSettle();
+    expect(location(container), '/users');
+    expect(find.text('Nuevo usuario'), findsOneWidget);
+
+    container.read(appRouterProvider).go('/users/new');
+    await tester.pumpAndSettle();
+    expect(location(container), '/users/new');
+    expect(find.text('Crear usuario'), findsOneWidget);
   });
 }
