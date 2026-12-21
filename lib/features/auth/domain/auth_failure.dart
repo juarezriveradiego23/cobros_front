@@ -27,15 +27,15 @@ class AuthFailure {
     'pin_policy_violation':
         'El PIN no puede ser seis dígitos iguales ni una secuencia '
         'consecutiva, y debe ser distinto del actual.',
-    'invalid_current_pin': 'El PIN actual es incorrecto.',
+    'invalid_current_pin':
+        'El PIN actual no es correcto y el PIN nuevo no se guardó. Escribe '
+        'el PIN con el que iniciaste sesión y después el PIN nuevo.',
     'invalid_branch': 'La sucursal no existe o está inactiva.',
     'invalid_role': 'Alguno de los roles seleccionados no existe.',
     'cannot_reset_own_pin':
         'No puedes restablecer tu propio PIN; usa la opción de cambiar PIN.',
     'refresh_token_required': sessionExpiredMessage,
-    'invalid_credentials':
-        'Usuario o PIN incorrectos. Después de 5 intentos fallidos la cuenta '
-        'se bloquea 15 minutos.',
+    'invalid_credentials': 'Usuario o PIN incorrectos.',
     'invalid_refresh_token': sessionExpiredMessage,
     'missing_credentials': sessionExpiredMessage,
     'permission_denied': 'No tienes permiso para realizar esta acción.',
