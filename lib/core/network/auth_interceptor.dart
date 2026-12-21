@@ -5,10 +5,7 @@ import 'package:cobros_front/core/security/access_token_holder.dart';
 /// Renovación única de la sesión: todas las peticiones que fallan con 401 al
 /// mismo tiempo esperan el mismo refresh. Dart puro, sin Riverpod.
 class RefreshCoordinator {
-  RefreshCoordinator({
-    required this._refresh,
-    required this._onSessionExpired,
-  });
+  RefreshCoordinator({required this._refresh, required this._onSessionExpired});
 
   final Future<bool> Function() _refresh;
   final void Function() _onSessionExpired;
