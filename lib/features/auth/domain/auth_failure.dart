@@ -58,6 +58,40 @@ class AuthFailure {
         'La organización debe conservar al menos un administrador activo.',
     'cannot_deactivate_self': 'No puedes desactivar tu propia cuenta.',
     'too_many_requests': 'Demasiados intentos. Espera un momento.',
+    // Catálogo
+    'invalid_category': 'La categoría no existe o está inactiva.',
+    'invalid_brand': 'La marca no existe o está inactiva.',
+    'invalid_unit': 'La unidad no existe o está inactiva.',
+    'invalid_category_parent':
+        'La categoría padre no es válida: debe estar activa, no ser la misma '
+        'categoría ni una de sus subcategorías y no pasar de 3 niveles.',
+    'product_not_found': 'El producto no existe.',
+    'variant_not_found': 'La variante no existe.',
+    'image_not_found': 'La imagen no existe.',
+    'category_not_found': 'La categoría no existe.',
+    'brand_not_found': 'La marca no existe.',
+    'unit_not_found': 'La unidad no existe.',
+    'barcode_not_found': 'No hay un producto activo con ese código.',
+    'sku_taken': 'Ya existe una variante con ese SKU en la organización.',
+    'barcode_taken': 'Ese código de barras ya está asignado a otra variante.',
+    'last_active_variant':
+        'El producto debe conservar al menos una variante activa.',
+    'too_many_variants': 'Un producto admite hasta 50 variantes.',
+    'too_many_barcodes': 'Una variante admite hasta 10 códigos de barras.',
+    'too_many_images': 'Un producto admite hasta 10 imágenes.',
+    'barcode_sequence_exhausted':
+        'Se agotaron los códigos internos de la organización.',
+    'category_name_taken':
+        'Ya existe una categoría con ese nombre en el mismo nivel.',
+    'brand_name_taken': 'Ya existe una marca con ese nombre.',
+    'unit_code_taken': 'Ya existe una unidad con ese código.',
+    'concurrent_update':
+        'Otro usuario modificó el producto al mismo tiempo; vuelve a '
+        'intentarlo.',
+    'image_too_large': 'La imagen supera el máximo de 5 MB.',
+    'unsupported_image_type': 'Solo se aceptan imágenes JPEG, PNG o WebP.',
+    'storage_unavailable':
+        'El almacenamiento de imágenes no está disponible; intenta más tarde.',
   };
 
   static String messageFor(ApiError e) {
