@@ -33,6 +33,8 @@ lib/
     sync/         # cola de sincronización offline (pendiente)
   features/
     auth/         # login, cambio de PIN, inicio, sesión (data / domain / presentation)
+    catalog/      # productos, variantes, precios con IVA, códigos, imágenes,
+                  # categorías, marcas y unidades (data / domain / presentation)
     health/       # estado del sistema
     users/        # administración de usuarios
   shared/         # widgets, models, extensions comunes
@@ -195,14 +197,103 @@ flutter test integration_test -d linux --dart-define-from-file=config/dev.json
 (`test/helpers/fake_http_client_adapter.dart`, `routing_http_adapter.dart`) y
 fakes del repositorio de sesión.
 
-`integration_test/` tiene dos pruebas:
+`integration_test/` tiene tres pruebas:
 
 - `app_test.dart`: arranca la app sin backend y espera el login.
-- `auth_login_test.dart`: inicia sesión contra la API real (arráncala antes y
-  aplica el seed), acepta "Cambiar PIN" o "Inicio" y cierra sesión. No cambia
-  el PIN, así que se puede repetir. Credenciales por defecto `admin` /
-  `246810`; otras con `--dart-define=E2E_USERNAME=...` y
-  `--dart-define=E2E_PIN=...`.
+- `auth_login_test.dart`: inicia sesión contra la API real, acepta "Cambiar
+  PIN" o "Inicio" y cierra sesión. No cambia el PIN, así que se puede repetir.
+  Usuario por defecto `qa-admin` (`E2E_USERNAME`); el PIN no tiene valor por
+  defecto y se pasa con `--dart-define=E2E_PIN=...` (la prueba falla con un
+  mensaje claro si falta).
+- `catalog_test.dart`: alta de un producto con precio contra la API real (ver
+  "Catálogo").
+
+Las dos últimas se corren con el usuario QA de `demo-b`, nunca con `admin` de
+`demo`; el comando está en "Catálogo → Prueba de integración".
+
+## Catálogo
+
+Productos con variantes, precio con IVA incluido y su desglose, historial de
+precios, códigos de barras, imágenes, categorías, marcas y unidades. Los
+importes viajan como texto (`"99.90"`) y en la app son `Decimal`, nunca
+`double`. El desglose en vivo usa la misma regla que la API (base redondeada a
+centavos, IVA = precio − base); el detalle muestra el que devuelve la API.
+
+### Levantar la API
+
+En `cobros_api` (rama `feature/catalogo`):
+
+```bash
+npm run db:up        # PostgreSQL, Redis y MinIO (imágenes)
+npm run db:seed      # permisos, roles, unidades y catálogo de ejemplo
+npm run db:seed:qa   # organización demo-b y usuarios qa-admin, qa-cajero, qa-almacen
+npm run start:dev
+```
+
+Los PIN de los usuarios QA salen de `QA_ADMIN_PIN`, `QA_CASHIER_PIN` y
+`QA_WAREHOUSE_PIN` del `.env` de la API. `qa-cajero` solo consulta el catálogo
+y `qa-almacen` da de alta y edita productos sin precios ni perfil de IVA.
+
+### Validar en Chrome
+
+1. `flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json`.
+2. En el login, "Cambiar" la organización a `demo-b` y entra con `qa-admin` y
+   el PIN de `QA_ADMIN_PIN`.
+3. Inicio → Productos → "Nuevo producto": nombre, unidad Pieza y precio
+   `99.90`. Debajo del precio aparece "Base $86.12 · IVA 16 % $13.78 · Total
+   $99.90"; con el perfil IVA 8 % cambia a $92.50 / $7.40.
+4. "Crear producto" lleva al detalle del producto nuevo (el alta no sube
+   imágenes: "Podrás agregar imágenes después de guardar").
+5. En el detalle, "Subir imagen" y elige un JPEG, PNG o WebP de hasta 5 MB. La
+   miniatura se descarga con el token (`GET /products/:id/images/:imageId/content`)
+   y se ve en la sección Imágenes; la primera queda como principal. Otros tipos
+   responden "Solo se aceptan imágenes JPEG, PNG o WebP" y más de 5 MB "La
+   imagen supera el máximo de 5 MB".
+6. "Atrás" regresa a la lista, que se recarga; busca el producto por nombre,
+   SKU o código de barras.
+7. Con `qa-almacen` el formulario no tiene campo de precio y el perfil de IVA
+   está deshabilitado; con `qa-cajero` el detalle es de solo lectura.
+
+### Escaneo de códigos
+
+- Web, Android, iOS y macOS: botón de cámara en la lista y en los campos de
+  código (`mobile_scanner`; en web descarga su lector ZXing de unpkg, así que
+  necesita red). Si la cámara no tiene permiso o no existe, "Escribir el
+  código" vuelve al campo de texto.
+- Linux y Windows: no hay botón de cámara. Usa un lector USB (escribe el
+  código y manda Enter) o el teclado: Enter en la búsqueda busca por código.
+
+### Prueba de integración
+
+Contra la API de `feature/catalogo` levantada en otro puerto (p. ej. 3100,
+para no tocar una API en 3000). La prueba comprueba primero que
+`GET /api/v1/products` sin token responde 401 y falla si la API no tiene
+catálogo. Linux:
+
+```bash
+QA_ADMIN_PIN=$(grep '^QA_ADMIN_PIN=' ../cobros_api/.env | cut -d= -f2)
+flutter test integration_test/catalog_test.dart -d linux \
+  --dart-define-from-file=config/dev.json \
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 \
+  --dart-define=ORGANIZATION_CODE=demo-b \
+  --dart-define=E2E_USERNAME=qa-admin --dart-define=E2E_PIN=$QA_ADMIN_PIN
+```
+
+Windows (cmd, con `QA_ADMIN_PIN` tomado del `.env` de la API):
+
+```bat
+set QA_ADMIN_PIN=<valor de QA_ADMIN_PIN>
+flutter test integration_test/catalog_test.dart -d windows ^
+  --dart-define-from-file=config/dev.json ^
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 ^
+  --dart-define=ORGANIZATION_CODE=demo-b ^
+  --dart-define=E2E_USERNAME=qa-admin --dart-define=E2E_PIN=%QA_ADMIN_PIN%
+```
+
+El mismo comando con `integration_test/auth_login_test.dart` prueba el login.
+Cada corrida de `catalog_test.dart` crea un producto "Prueba integración
+<timestamp>" en `demo-b`. Los `--dart-define` sueltos tienen prioridad sobre
+`config/dev.json`.
 
 ## Trabajar en Windows
 
