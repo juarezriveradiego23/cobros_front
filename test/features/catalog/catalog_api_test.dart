@@ -197,6 +197,18 @@ void main() {
     });
   }
 
+  test('413 image_too_large muestra el máximo que manda la API', () {
+    const error = ApiError(
+      statusCode: 413,
+      errorCode: 'image_too_large',
+      messages: ['La imagen supera el máximo de 8 MB'],
+    );
+    expect(
+      AuthFailure.from(error).message,
+      'La imagen supera el máximo de 8 MB.',
+    );
+  });
+
   test('PATCH con clearCategory manda categoryId: null', () async {
     adapter.on(
       'PATCH',

@@ -88,7 +88,7 @@ class AuthFailure {
     'concurrent_update':
         'Otro usuario modificó el producto al mismo tiempo; vuelve a '
         'intentarlo.',
-    'image_too_large': 'La imagen supera el máximo de 5 MB.',
+    'image_too_large': 'La imagen supera el tamaño máximo permitido.',
     'unsupported_image_type': 'Solo se aceptan imágenes JPEG, PNG o WebP.',
     'storage_unavailable':
         'El almacenamiento de imágenes no está disponible; intenta más tarde.',
@@ -102,6 +102,11 @@ class AuthFailure {
     }
     if (code == 'validation_failed' && e.messages.isNotEmpty) {
       return 'Revisa los datos: ${e.messages.join('; ')}';
+    }
+    // El máximo sale de IMAGE_MAX_BYTES de la API: se usa su mensaje.
+    if (code == 'image_too_large' && e.messages.isNotEmpty) {
+      final server = e.messages.first;
+      return server.endsWith('.') ? server : '$server.';
     }
     final known = code == null ? null : messages[code];
     if (known != null) return known;

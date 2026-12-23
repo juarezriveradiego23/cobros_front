@@ -38,6 +38,10 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage> {
   bool _loading = false;
   String? _error;
 
+  /// Sube en cada [_reload]: la respuesta de una consulta anterior (filtro o
+  /// búsqueda que ya cambió) se descarta.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -51,14 +55,18 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage> {
   }
 
   Future<void> _reload() async {
+    _generation++;
     _items.clear();
     _page = 0;
     _total = 0;
+    // La carga en curso (si la hay) queda obsoleta: se manda la nueva.
+    _loading = false;
     await _loadMore();
   }
 
   Future<void> _loadMore() async {
     if (_loading) return;
+    final generation = _generation;
     setState(() {
       _loading = true;
       _error = null;
@@ -77,7 +85,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage> {
             page: _page + 1,
             pageSize: _pageSize,
           );
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _items.addAll(result.items);
         _page = result.page;
@@ -85,7 +93,7 @@ class _ProductsListPageState extends ConsumerState<ProductsListPage> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       final message = AuthFailure.from(e).message;
       setState(() {
         _loading = false;

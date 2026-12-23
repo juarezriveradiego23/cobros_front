@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,7 @@ Future<void> _pump(
   WidgetTester tester, {
   Set<String> permissions = const {'products.read'},
   FakeCatalogApi? api,
+  bool settle = true,
 }) async {
   useTallSurface(tester);
   await tester.pumpWidget(
@@ -31,7 +34,7 @@ Future<void> _pump(
       child: const MaterialApp(home: ProductsListPage()),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -80,6 +83,32 @@ void main() {
     expect(api.listCalls, hasLength(2));
     expect(api.listCalls.last.search, '7501055363063');
     expect(api.listCalls.last.page, 1);
+  });
+
+  testWidgets('una búsqueda con una carga pendiente descarta la respuesta '
+      'vieja y manda la consulta nueva', (tester) async {
+    ProductPage page(ProductSummary item) =>
+        ProductPage(items: [item], total: 1, page: 1, pageSize: 20);
+    final pending = Completer<ProductPage>();
+    final api = FakeCatalogApi()
+      ..onList = (call) => call.search == ''
+          ? pending.future
+          : Future.value(page(sampleSummary(id: 'n', name: 'Nuevo')));
+    await _pump(tester, api: api, settle: false);
+    await tester.pump();
+    expect(api.listCalls.single.search, '');
+
+    await tester.enterText(find.byKey(const Key('products-search')), 'nuevo');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect([for (final c in api.listCalls) c.search], ['', 'nuevo']);
+    expect(find.text('Nuevo'), findsOneWidget);
+
+    pending.complete(page(sampleSummary(id: 'v', name: 'Viejo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Viejo'), findsNothing);
+    expect(find.text('Nuevo'), findsOneWidget);
+    expect(api.listCalls, hasLength(2));
   });
 
   testWidgets('filtros de categoría, marca y estado', (tester) async {

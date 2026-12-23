@@ -73,6 +73,10 @@ La URL del backend y el código de organización se inyectan en compilación:
 | `config/dev.json` | `http://localhost:3000` | `demo` | web, Linux, Windows |
 | `config/android-emulator.json` | `http://10.0.2.2:3000` | `demo` | emulador de Android (10.0.2.2 es el `localhost` de la PC) |
 
+`IMAGE_MAX_MB` (opcional, 5 por defecto) es el máximo de imagen que muestra la
+ayuda de la galería; debe coincidir con `IMAGE_MAX_BYTES` de la API. El error
+de imagen demasiado grande muestra el máximo que manda la API.
+
 `ORGANIZATION_CODE` es solo el valor inicial del login. El último código con
 el que se inició sesión se guarda en el equipo (Drift, `device_config`) y
 tiene prioridad; se cambia con "Organización: demo · Cambiar".
@@ -248,7 +252,8 @@ y `qa-almacen` da de alta y edita productos sin precios ni perfil de IVA.
    miniatura se descarga con el token (`GET /products/:id/images/:imageId/content`)
    y se ve en la sección Imágenes; la primera queda como principal. Otros tipos
    responden "Solo se aceptan imágenes JPEG, PNG o WebP" y más de 5 MB "La
-   imagen supera el máximo de 5 MB".
+   imagen supera el máximo de 5 MB" (la cifra sale de `IMAGE_MAX_BYTES` de la
+   API).
 6. "Atrás" regresa a la lista, que se recarga; busca el producto por nombre,
    SKU o código de barras.
 7. Con `qa-almacen` el formulario no tiene campo de precio y el perfil de IVA

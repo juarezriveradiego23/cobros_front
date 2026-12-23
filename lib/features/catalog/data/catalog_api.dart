@@ -120,7 +120,8 @@ class CatalogApi {
     () => _dio.delete('$variantsPath/$variantId/barcodes/$barcodeId'),
   );
 
-  /// Sube una imagen (JPEG, PNG o WebP ≤ 5 MB). [filename] es `imagen.<ext>`;
+  /// Sube una imagen (JPEG, PNG o WebP ≤ `IMAGE_MAX_BYTES` de la API, 5 MB por
+  /// defecto). [filename] es `imagen.<ext>`;
   /// el servidor lo ignora y detecta el tipo por la firma.
   Future<ProductImageInfo> uploadImage(
     String productId,

@@ -23,4 +23,12 @@ abstract final class AppConfig {
     'ORGANIZATION_CODE',
     defaultValue: 'demo',
   );
+
+  /// Tamaño máximo de una imagen en MB, solo para el texto de ayuda de la
+  /// galería. Debe coincidir con `IMAGE_MAX_BYTES` de la API (5 MB por
+  /// defecto); el error 413 muestra el máximo que manda la API.
+  static const int imageMaxMb = int.fromEnvironment(
+    'IMAGE_MAX_MB',
+    defaultValue: 5,
+  );
 }

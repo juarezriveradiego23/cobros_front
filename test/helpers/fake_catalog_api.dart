@@ -200,6 +200,10 @@ class FakeCatalogApi implements CatalogApi {
   /// Id del producto que devuelve [create].
   String createdId = 'p-new';
 
+  /// Si no es `null`, responde [list] en lugar de [summaries] (por ejemplo,
+  /// con un futuro pendiente para simular una red lenta).
+  Future<ProductPage> Function(ListCall call)? onList;
+
   @override
   Future<ProductPage> list({
     String? search,
@@ -209,14 +213,16 @@ class FakeCatalogApi implements CatalogApi {
     int page = 1,
     int pageSize = 20,
   }) async {
-    listCalls.add((
+    final ListCall call = (
       search: search,
       categoryId: categoryId,
       brandId: brandId,
       status: status,
       page: page,
       pageSize: pageSize,
-    ));
+    );
+    listCalls.add(call);
+    if (onList case final respond?) return respond(call);
     final start = (page - 1) * this.pageSize;
     return ProductPage(
       items: summaries.skip(start).take(this.pageSize).toList(),

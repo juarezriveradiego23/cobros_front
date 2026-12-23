@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cobros_front/app/config/app_config.dart';
 import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/catalog/domain/catalog_models.dart';
 import 'package:cobros_front/features/catalog/domain/catalog_rules.dart';
@@ -213,7 +214,8 @@ class _ProductImagesSectionState extends ConsumerState<ProductImagesSection> {
           ),
           const SizedBox(height: 4),
           Text(
-            'JPEG, PNG o WebP de hasta 5 MB; hasta $maxImages imágenes.',
+            'JPEG, PNG o WebP de hasta ${AppConfig.imageMaxMb} MB; hasta '
+            '$maxImages imágenes.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
