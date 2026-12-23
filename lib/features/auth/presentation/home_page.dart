@@ -59,6 +59,30 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.group_outlined),
                         label: const Text('Usuarios'),
                       ),
+                    if (user.can('products.read'))
+                      FilledButton.icon(
+                        onPressed: () => context.push('/products'),
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        label: const Text('Productos'),
+                      ),
+                    if (user.can('categories.manage'))
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/catalog/categories'),
+                        icon: const Icon(Icons.category_outlined),
+                        label: const Text('Categorías'),
+                      ),
+                    if (user.can('brands.manage'))
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/catalog/brands'),
+                        icon: const Icon(Icons.sell_outlined),
+                        label: const Text('Marcas'),
+                      ),
+                    if (user.can('units.manage'))
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/catalog/units'),
+                        icon: const Icon(Icons.straighten_outlined),
+                        label: const Text('Unidades'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: () => context.push('/status'),
                       icon: const Icon(Icons.monitor_heart_outlined),

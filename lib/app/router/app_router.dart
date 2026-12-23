@@ -8,6 +8,11 @@ import 'package:cobros_front/features/auth/presentation/change_pin_page.dart';
 import 'package:cobros_front/features/auth/presentation/home_page.dart';
 import 'package:cobros_front/features/auth/presentation/login_page.dart';
 import 'package:cobros_front/features/auth/presentation/splash_page.dart';
+import 'package:cobros_front/features/catalog/presentation/barcode_scanner_page.dart';
+import 'package:cobros_front/features/catalog/presentation/product_detail_page.dart';
+import 'package:cobros_front/features/catalog/presentation/product_form_page.dart';
+import 'package:cobros_front/features/catalog/presentation/products_list_page.dart';
+import 'package:cobros_front/features/catalog/presentation/taxonomy_pages.dart';
 import 'package:cobros_front/features/health/presentation/health_page.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
@@ -45,6 +50,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: '/products',
+        builder: (context, state) => const ProductsListPage(),
+        routes: [
+          // 'new' antes de ':id' para que no se tome como id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const ProductFormPage(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                ProductDetailPage(productId: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) =>
+                    ProductFormPage(productId: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/catalog/categories',
+        builder: (context, state) => const CategoriesPage(),
+      ),
+      GoRoute(
+        path: '/catalog/brands',
+        builder: (context, state) => const BrandsPage(),
+      ),
+      GoRoute(
+        path: '/catalog/units',
+        builder: (context, state) => const UnitsPage(),
+      ),
+      GoRoute(
+        path: '/scan',
+        builder: (context, state) => const BarcodeScannerPage(),
+      ),
       GoRoute(path: '/status', builder: (context, state) => const HealthPage()),
     ],
   );
@@ -56,6 +100,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 const Set<String> _sessionPages = {'/login', '/splash', '/change-pin'};
+
+/// Páginas de administración del catálogo y el permiso que exigen.
+const Map<String, String> _catalogAdminPages = {
+  '/catalog/categories': 'categories.manage',
+  '/catalog/brands': 'brands.manage',
+  '/catalog/units': 'units.manage',
+};
 
 /// Redirección según la sesión; `null` deja pasar.
 String? authRedirect(AuthState auth, String location) {
@@ -74,6 +125,20 @@ String? authRedirect(AuthState auth, String location) {
       if (location == '/users/new' && !user.can('users.create')) {
         return '/users';
       }
+      final isProducts =
+          location == '/products' || location.startsWith('/products/');
+      if (isProducts && !user.can('products.read')) return '/';
+      if (location == '/products/new' && !user.can('products.create')) {
+        return '/products';
+      }
+      if (location.startsWith('/products/') &&
+          location.endsWith('/edit') &&
+          !user.can('products.update')) {
+        return location.substring(0, location.length - '/edit'.length);
+      }
+      final needed = _catalogAdminPages[location];
+      if (needed != null && !user.can(needed)) return '/';
+      // /scan solo exige sesión.
       return null;
   }
 }
