@@ -68,5 +68,7 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>La cámara se usa para escanear códigos de barras y QR.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Las fotos se usan como imágenes de productos.</string>
 </dict>
 </plist>
