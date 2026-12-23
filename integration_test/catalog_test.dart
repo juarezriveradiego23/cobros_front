@@ -178,7 +178,20 @@ void main() {
       waitingFor: 'el detalle del producto nuevo',
     );
     expect(tester.widget<Text>(detailName).data, name);
-    expect(find.text(r'Total $25.50'), findsOneWidget);
+    // La tarjeta de la variante puede quedar fuera de la ventana (ListView
+    // perezosa): se desplaza hasta ella antes de buscar el total.
+    final total = find.text(r'Total $25.50');
+    await tester.scrollUntilVisible(
+      total,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(total, findsOneWidget);
 
     // Atrás → la lista se recarga con el producto nuevo.
     await _tap(tester, find.byType(BackButton));
@@ -189,8 +202,26 @@ void main() {
     final loadMore = find.byKey(const Key('products-load-more'));
     await _pumpUntil(
       tester,
-      () => _present(search) && (_present(row) || _present(loadMore)),
+      () =>
+          _present(search) && !_present(find.byType(CircularProgressIndicator)),
       waitingFor: 'la lista recargada',
+    );
+    // La lista es perezosa: con muchos productos la fila nueva (o "Cargar
+    // más") puede quedar fuera de la ventana; se desplaza hasta verla.
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    for (var i = 0; i < 50 && !_present(row) && !_present(loadMore); i++) {
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      _present(row) || _present(loadMore),
+      isTrue,
+      reason: 'la lista recargada no muestra el producto nuevo',
     );
 
     // Buscar y encontrarlo.
