@@ -13,6 +13,10 @@ class CobrosApp extends ConsumerWidget {
       title: 'Cobros',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
+      // Textos del framework (selector de fechas, tooltips) en español.
+      locale: const Locale('es', 'MX'),
+      supportedLocales: const [Locale('es', 'MX')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(appRouterProvider),
     );
   }
