@@ -11,6 +11,8 @@ import 'package:cobros_front/features/catalog/presentation/catalog_providers.dar
 import 'package:cobros_front/features/catalog/presentation/widgets/product_images_section.dart';
 import 'package:cobros_front/features/catalog/presentation/widgets/variant_card.dart';
 import 'package:cobros_front/features/catalog/presentation/widgets/variant_draft_editor.dart';
+import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
+import 'package:cobros_front/features/inventory/presentation/widgets/product_stock_section.dart';
 
 /// Detalle de un producto (`/products/:id`) con las acciones que permite la
 /// sesión. Sin `products.update` es solo lectura.
@@ -26,7 +28,11 @@ class ProductDetailPage extends ConsumerStatefulWidget {
 class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   bool _busy = false;
 
-  void _refresh() => ref.invalidate(productDetailProvider(widget.productId));
+  /// Recarga el producto y, si se dibujan, sus existencias.
+  void _refresh() {
+    ref.invalidate(productDetailProvider(widget.productId));
+    ref.invalidate(productStockProvider(widget.productId));
+  }
 
   Future<void> _edit() async {
     final saved = await context.push<bool>(
@@ -103,6 +109,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     final canUpdate = me?.can('products.update') ?? false;
     final canDeactivate = me?.can('products.deactivate') ?? false;
     final canChangePrice = me?.can('prices.update') ?? false;
+    final canReadStock = me?.can('inventory.read') ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detalle del producto')),
@@ -202,6 +209,10 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                 canDeactivate: canDeactivate,
                 onChanged: _refresh,
               ),
+            if (canReadStock) ...[
+              const SizedBox(height: 24),
+              ProductStockSection(productId: product.id),
+            ],
           ],
         ),
       ),

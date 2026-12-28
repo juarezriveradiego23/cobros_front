@@ -14,6 +14,16 @@ import 'package:cobros_front/features/catalog/presentation/product_form_page.dar
 import 'package:cobros_front/features/catalog/presentation/products_list_page.dart';
 import 'package:cobros_front/features/catalog/presentation/taxonomy_pages.dart';
 import 'package:cobros_front/features/health/presentation/health_page.dart';
+import 'package:cobros_front/features/inventory/presentation/adjustment_detail_page.dart';
+import 'package:cobros_front/features/inventory/presentation/adjustment_form_page.dart';
+import 'package:cobros_front/features/inventory/presentation/adjustments_list_page.dart';
+import 'package:cobros_front/features/inventory/presentation/kardex_page.dart';
+import 'package:cobros_front/features/inventory/presentation/receive_transfer_page.dart';
+import 'package:cobros_front/features/inventory/presentation/stock_list_page.dart';
+import 'package:cobros_front/features/inventory/presentation/transfer_detail_page.dart';
+import 'package:cobros_front/features/inventory/presentation/transfer_form_page.dart';
+import 'package:cobros_front/features/inventory/presentation/transfers_list_page.dart';
+import 'package:cobros_front/features/inventory/presentation/warehouses_page.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
 import 'package:cobros_front/features/users/presentation/users_list_page.dart';
@@ -86,6 +96,74 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UnitsPage(),
       ),
       GoRoute(
+        path: '/inventory/stock',
+        builder: (context, state) => const StockListPage(),
+      ),
+      GoRoute(
+        path: '/inventory/kardex/:variantId/:warehouseId',
+        builder: (context, state) => KardexPage(
+          variantId: state.pathParameters['variantId']!,
+          warehouseId: state.pathParameters['warehouseId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/inventory/adjustments',
+        builder: (context, state) => const AdjustmentsListPage(),
+        routes: [
+          // 'new' antes de ':id' para que no se tome como id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const AdjustmentFormPage(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                AdjustmentDetailPage(adjustmentId: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) => AdjustmentFormPage(
+                  adjustmentId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/inventory/transfers',
+        builder: (context, state) => const TransfersListPage(),
+        routes: [
+          // 'new' antes de ':id' para que no se tome como id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const TransferFormPage(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                TransferDetailPage(transferId: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) =>
+                    TransferFormPage(transferId: state.pathParameters['id']!),
+              ),
+              GoRoute(
+                path: 'receive',
+                builder: (context, state) => ReceiveTransferPage(
+                  transferId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/inventory/warehouses',
+        builder: (context, state) => const WarehousesPage(),
+      ),
+      GoRoute(
         path: '/scan',
         builder: (context, state) => const BarcodeScannerPage(),
       ),
@@ -107,6 +185,19 @@ const Map<String, String> _catalogAdminPages = {
   '/catalog/brands': 'brands.manage',
   '/catalog/units': 'units.manage',
 };
+
+/// Alta (`<base>/new`) o acción sobre un documento (`<base>/:id/<acción>`,
+/// con la acción en [actions]).
+bool _isDocumentForm(
+  String location,
+  String base, [
+  Set<String> actions = const {'edit'},
+]) {
+  if (!location.startsWith('$base/')) return false;
+  final rest = location.substring(base.length + 1).split('/');
+  return (rest.length == 1 && rest.first == 'new') ||
+      (rest.length == 2 && actions.contains(rest.last));
+}
 
 /// Redirección según la sesión; `null` deja pasar.
 String? authRedirect(AuthState auth, String location) {
@@ -138,6 +229,24 @@ String? authRedirect(AuthState auth, String location) {
       }
       final needed = _catalogAdminPages[location];
       if (needed != null && !user.can(needed)) return '/';
+      final isInventory =
+          location == '/inventory' || location.startsWith('/inventory/');
+      if (isInventory && !user.can('inventory.read')) return '/';
+      if (location == '/inventory/warehouses' &&
+          !user.can('warehouses.manage')) {
+        return '/';
+      }
+      if (_isDocumentForm(location, '/inventory/adjustments') &&
+          !user.can('inventory.adjust')) {
+        return '/inventory/adjustments';
+      }
+      if (_isDocumentForm(location, '/inventory/transfers', const {
+            'edit',
+            'receive',
+          }) &&
+          !user.can('inventory.transfer')) {
+        return '/inventory/transfers';
+      }
       // /scan solo exige sesión.
       return null;
   }

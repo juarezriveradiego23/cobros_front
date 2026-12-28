@@ -36,6 +36,7 @@ lib/
     catalog/      # productos, variantes, precios con IVA, códigos, imágenes,
                   # categorías, marcas y unidades (data / domain / presentation)
     health/       # estado del sistema
+    inventory/    # existencias, kardex, ajustes, transferencias y almacenes
     users/        # administración de usuarios
   shared/         # widgets, models, extensions comunes
 assets/images/    # recursos (declararlos en pubspec.yaml cuando existan)
@@ -299,6 +300,99 @@ El mismo comando con `integration_test/auth_login_test.dart` prueba el login.
 Cada corrida de `catalog_test.dart` crea un producto "Prueba integración
 <timestamp>" en `demo-b`. Los `--dart-define` sueltos tienen prioridad sobre
 `config/dev.json`.
+
+## Inventario
+
+Existencias por almacén, kardex, mínimos, ajustes, transferencias entre
+almacenes y almacenes. Cantidades, costos e importes viajan como texto y en la
+app son `Decimal`: las cantidades se muestran con la precisión de la unidad
+(`1,250.500 kg`, `5 pza`), los costos con 4 decimales (`$10.5714`) y los
+valores con 2 (`$63.43`). Aplicar un ajuste, enviar y recibir una transferencia
+mandan la cabecera `Idempotency-Key`: "Reintentar" después de un error de red
+repite la operación con la misma clave, así que no se aplica dos veces.
+
+### Levantar la API en 3100
+
+En `cobros_api` (rama `feature/inventario`), sin detener una API que ya esté en
+3000:
+
+```bash
+npm run db:up        # PostgreSQL, Redis y MinIO
+npm run db:seed      # permisos, roles, catálogo y existencias de ejemplo de demo
+npm run db:seed:qa   # demo-b, usuarios QA y existencias de ejemplo de demo-b
+npm run build
+PORT=3100 node dist/main.js
+```
+
+`db:seed:qa` deja en el almacén `principal` de `demo-b` las existencias de
+ejemplo (`DEMOB-SEM-1K` 15 a $72.0000, `DEMOB-CLA-KG` bajo mínimo). En Windows
+(cmd) el último paso es `set PORT=3100` y `node dist\main.js`.
+
+### Validar en Chrome
+
+1. `flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json --dart-define=ORGANIZATION_CODE=demo-b --dart-define=API_BASE_URL=http://127.0.0.1:3100`.
+2. Entra con `qa-admin` y el PIN de `QA_ADMIN_PIN`.
+3. Inicio → Existencias: busca `DEMOB` (Enter busca), filtra por almacén,
+   "Bajo mínimo" (sale `DEMOB-CLA-KG`) y "Con existencia". Con permiso de
+   costos se ven el promedio y el valor.
+4. Toca una fila: el kardex muestra el saldo, los movimientos más recientes
+   arriba, el filtro de fechas en español ("Selecciona un período") y el botón
+   "Mínimo" (vacío quita el mínimo).
+5. Inicio → Ajustes → "Nuevo ajuste": almacén `principal`, motivo
+   "Corrección", "Agregar partida" → `DEMOB-SEM-1K`, cantidad 1, Entrada.
+   "Guardar" abre el borrador; "Aplicar" pide confirmación y la existencia
+   sube 1. Con "Conteo físico" la partida muestra "Existencia actual" y pide la
+   cantidad contada; el detalle aplicado muestra esperada, contada y diferencia.
+6. Inicio → Transferencias → "Nueva transferencia": origen, destino (no lista
+   el origen) y partidas con el disponible del origen. "Enviar" y después
+   "Recibir": cada partida se precarga con la enviada, el faltante se calcula
+   al cambiarla y "Confirmar recepción" se deshabilita si la recibida pasa de la
+   enviada.
+7. Inicio → Almacenes: alta con sucursal, edición del nombre, "Marcar como
+   predeterminado" (no aparece en inactivos ni en el predeterminado),
+   desactivar y reactivar.
+8. El detalle de un producto muestra sus existencias por variante y almacén
+   con el acceso al kardex.
+
+Qué ve cada usuario QA de `demo-b`:
+
+| Usuario | Ve |
+| --- | --- |
+| `qa-admin` | Todo: existencias con costos, ajustes, transferencias, mínimos y Almacenes |
+| `qa-almacen` | Existencias con costos, ajustes, transferencias y mínimos; sin Almacenes |
+| `qa-cajero` | Existencias, kardex, ajustes y transferencias de solo lectura: sin costos ni botones de alta, aplicar, enviar, recibir, cancelar o mínimo, y sin Almacenes |
+
+La app solo oculta; la API rechaza con 403 lo que el usuario no puede hacer.
+
+### Escaneo en inventario
+
+Existencias y el buscador de partidas ("Agregar partida") aceptan el código
+de barras: cámara en web, Android, iOS y macOS (botón de escanear, la misma
+pantalla `/scan` del catálogo) y lector USB en todas las plataformas (escribe
+el código y manda Enter). En el buscador de partidas, si el código deja un
+solo resultado se elige solo.
+
+### Prueba de integración del inventario
+
+Con la API en 3100 y los dos seeds. La prueba comprueba primero que
+`GET /api/v1/inventory/stock` sin token responde 401 (un 404 es una API sin
+inventario) y que `DEMOB-SEM-1K` tiene existencia con costo promedio en
+`principal`; si no, falla con "Falta la existencia de ejemplo: corre npm run
+db:seed:qa en cobros_api". Crea y aplica un ajuste de corrección de entrada de
+1, comprueba que la existencia subió 1 y que el folio del ajuste encabeza el
+kardex. Cada corrida suma 1 a `DEMOB-SEM-1K`.
+
+```bash
+QA_ADMIN_PIN=$(grep '^QA_ADMIN_PIN=' ../cobros_api/.env | cut -d= -f2)
+flutter test integration_test/inventory_test.dart -d linux \
+  --dart-define-from-file=config/dev.json \
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 \
+  --dart-define=ORGANIZATION_CODE=demo-b \
+  --dart-define=E2E_USERNAME=qa-admin --dart-define=E2E_PIN=$QA_ADMIN_PIN
+```
+
+En Windows es el mismo comando que el del catálogo con
+`integration_test/inventory_test.dart` y `-d windows`.
 
 ## Trabajar en Windows
 

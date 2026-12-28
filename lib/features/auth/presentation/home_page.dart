@@ -65,6 +65,34 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.inventory_2_outlined),
                         label: const Text('Productos'),
                       ),
+                    if (user.can('inventory.read'))
+                      FilledButton.icon(
+                        key: const Key('home-stock'),
+                        onPressed: () => context.push('/inventory/stock'),
+                        icon: const Icon(Icons.inventory_outlined),
+                        label: const Text('Existencias'),
+                      ),
+                    if (user.can('inventory.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-adjustments'),
+                        onPressed: () => context.push('/inventory/adjustments'),
+                        icon: const Icon(Icons.playlist_add_check_outlined),
+                        label: const Text('Ajustes'),
+                      ),
+                    if (user.can('inventory.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-transfers'),
+                        onPressed: () => context.push('/inventory/transfers'),
+                        icon: const Icon(Icons.local_shipping_outlined),
+                        label: const Text('Transferencias'),
+                      ),
+                    if (user.can('warehouses.manage'))
+                      OutlinedButton.icon(
+                        key: const Key('home-warehouses'),
+                        onPressed: () => context.push('/inventory/warehouses'),
+                        icon: const Icon(Icons.warehouse_outlined),
+                        label: const Text('Almacenes'),
+                      ),
                     if (user.can('categories.manage'))
                       OutlinedButton.icon(
                         onPressed: () => context.push('/catalog/categories'),

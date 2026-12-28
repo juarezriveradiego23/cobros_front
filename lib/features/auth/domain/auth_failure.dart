@@ -92,6 +92,43 @@ class AuthFailure {
     'unsupported_image_type': 'Solo se aceptan imágenes JPEG, PNG o WebP.',
     'storage_unavailable':
         'El almacenamiento de imágenes no está disponible; intenta más tarde.',
+    // Inventario
+    'warehouse_not_found': 'El almacén no existe.',
+    'adjustment_not_found': 'El ajuste no existe.',
+    'transfer_not_found': 'La transferencia no existe.',
+    'invalid_warehouse': 'El almacén no existe o está inactivo.',
+    'invalid_transfer_warehouses':
+        'El almacén de origen y el de destino deben ser distintos.',
+    'invalid_variant': 'La variante de una partida no existe.',
+    'invalid_quantity_precision':
+        'La cantidad tiene más decimales de los que admite la unidad.',
+    'insufficient_stock': 'No hay existencia suficiente.',
+    'unit_cost_required':
+        'Captura el costo unitario; la variante no tiene costo promedio en '
+        'este almacén.',
+    'initial_stock_exists':
+        'La variante ya tiene movimientos en este almacén; usa un ajuste de '
+        'corrección.',
+    'invalid_document_state':
+        'El documento ya no admite esta operación; recarga para ver su '
+        'estado.',
+    'idempotency_key_reused':
+        'Esa clave de idempotencia ya se usó en otra operación.',
+    'warehouse_code_taken': 'Ya existe un almacén con ese código.',
+    'warehouse_is_default':
+        'No se puede desactivar el almacén predeterminado; marca otro '
+        'primero.',
+    'warehouse_has_stock':
+        'El almacén tiene existencias o reservas; déjalas en cero antes de '
+        'desactivarlo.',
+    'warehouse_has_open_transfers':
+        'El almacén tiene transferencias enviadas sin recibir.',
+    'unit_change_blocked':
+        'No se puede cambiar la unidad: el producto ya tiene movimientos de '
+        'inventario.',
+    'unit_in_use':
+        'No se puede reducir la precisión: hay productos con esta unidad que '
+        'ya tienen movimientos de inventario.',
   };
 
   static String messageFor(ApiError e) {

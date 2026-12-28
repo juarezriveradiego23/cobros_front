@@ -11,12 +11,16 @@ import 'package:cobros_front/features/catalog/presentation/catalog_providers.dar
 import 'package:cobros_front/features/health/data/health_api.dart';
 import 'package:cobros_front/features/health/domain/health_status.dart';
 import 'package:cobros_front/features/health/presentation/health_providers.dart';
+import 'package:cobros_front/features/inventory/data/adjustments_api.dart';
+import 'package:cobros_front/features/inventory/data/transfers_api.dart';
 import 'package:cobros_front/features/users/presentation/users_providers.dart';
 
 import '../helpers/auth_fakes.dart';
 import '../helpers/auth_fixtures.dart';
 import '../helpers/fake_catalog_api.dart';
+import '../helpers/fake_inventory_api.dart';
 import '../helpers/fake_users_api.dart';
+import '../helpers/routing_http_adapter.dart';
 
 class _FakeHealthApi implements HealthApi {
   @override
@@ -270,6 +274,188 @@ void main() {
         expect(authRedirect(const Unauthenticated(), path), '/login');
       }
     });
+  });
+
+  group('AC 31: authRedirect del inventario (design §14.6)', () {
+    String? redirect(Set<String> permissions, String location) => authRedirect(
+      Authenticated(testUser(permissions: permissions)),
+      location,
+    );
+    const read = {'inventory.read'};
+    const readPaths = [
+      '/inventory/stock',
+      '/inventory/kardex/v-1/w-1',
+      '/inventory/adjustments',
+      '/inventory/adjustments/a-1',
+      '/inventory/transfers',
+      '/inventory/transfers/t-1',
+    ];
+    const adjustmentForms = [
+      '/inventory/adjustments/new',
+      '/inventory/adjustments/a-1/edit',
+    ];
+    const transferForms = [
+      '/inventory/transfers/new',
+      '/inventory/transfers/t-1/edit',
+      '/inventory/transfers/t-1/receive',
+    ];
+    const allPaths = [
+      ...readPaths,
+      ...adjustmentForms,
+      ...transferForms,
+      '/inventory/warehouses',
+    ];
+
+    test('sin inventory.read todo /inventory lleva al inicio', () {
+      const others = {
+        'inventory.adjust',
+        'inventory.transfer',
+        'warehouses.manage',
+        'products.read',
+      };
+      for (final path in allPaths) {
+        expect(redirect({}, path), '/', reason: path);
+        expect(redirect(others, path), '/', reason: path);
+      }
+    });
+
+    test('con inventory.read pasan existencias, kardex, listas y detalles', () {
+      for (final path in readPaths) {
+        expect(redirect(read, path), isNull, reason: path);
+      }
+    });
+
+    test('alta y edición de ajustes exigen inventory.adjust', () {
+      for (final path in adjustmentForms) {
+        expect(redirect(read, path), '/inventory/adjustments', reason: path);
+        expect(
+          redirect({...read, 'inventory.transfer'}, path),
+          '/inventory/adjustments',
+          reason: path,
+        );
+        expect(
+          redirect({...read, 'inventory.adjust'}, path),
+          isNull,
+          reason: path,
+        );
+      }
+    });
+
+    test('alta, edición y recepción de transferencias exigen '
+        'inventory.transfer', () {
+      for (final path in transferForms) {
+        expect(redirect(read, path), '/inventory/transfers', reason: path);
+        expect(
+          redirect({...read, 'inventory.adjust'}, path),
+          '/inventory/transfers',
+          reason: path,
+        );
+        expect(
+          redirect({...read, 'inventory.transfer'}, path),
+          isNull,
+          reason: path,
+        );
+      }
+    });
+
+    test('/inventory/warehouses exige warehouses.manage', () {
+      expect(redirect(read, '/inventory/warehouses'), '/');
+      expect(
+        redirect({
+          ...read,
+          'inventory.adjust',
+          'inventory.transfer',
+        }, '/inventory/warehouses'),
+        '/',
+      );
+      expect(
+        redirect({...read, 'warehouses.manage'}, '/inventory/warehouses'),
+        isNull,
+      );
+    });
+
+    test('sin sesión /inventory/* va a /login', () {
+      for (final path in allPaths) {
+        expect(
+          authRedirect(const Unauthenticated(), path),
+          '/login',
+          reason: path,
+        );
+      }
+    });
+  });
+
+  testWidgets('AC 31: el inicio muestra los accesos del inventario según '
+      'los permisos', (tester) async {
+    Future<void> pumpWith(Set<String> permissions) async {
+      await pumpCobrosApp(
+        tester,
+        authOverrides(
+          FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+        ),
+      );
+    }
+
+    const labels = ['Existencias', 'Ajustes', 'Transferencias', 'Almacenes'];
+    await pumpWith({});
+    for (final label in labels) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+    await pumpWith({'inventory.read'});
+    for (final label in labels.take(3)) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Almacenes'), findsNothing);
+    await pumpWith({'inventory.read', 'warehouses.manage'});
+    expect(find.text('Almacenes'), findsOneWidget);
+  });
+
+  testWidgets('AC 31: con permisos se navega del inicio a existencias, '
+      'ajustes, transferencias y almacenes; sin ellos vuelve', (tester) async {
+    final backend = FakeInventoryBackend();
+    backend.adapter
+      ..on('GET', stockPath, (_) => FakeResponse(200, pageJson([])))
+      ..on('GET', AdjustmentsApi.path, (_) => FakeResponse(200, pageJson([])))
+      ..on('GET', TransfersApi.path, (_) => FakeResponse(200, pageJson([])));
+    final container = await pumpCobrosApp(tester, [
+      ...authOverrides(
+        FakeAuthRepository(
+          restoreUser: testUser(
+            permissions: {
+              'inventory.read',
+              'inventory.adjust',
+              'inventory.transfer',
+              'warehouses.manage',
+            },
+          ),
+        ),
+      ),
+      usersApiProvider.overrideWithValue(FakeUsersApi()),
+      ...backend.overrides,
+    ]);
+    final router = container.read(appRouterProvider);
+    for (final (label, path, title) in [
+      ('Existencias', '/inventory/stock', 'Existencias'),
+      ('Ajustes', '/inventory/adjustments', 'Nuevo ajuste'),
+      ('Transferencias', '/inventory/transfers', 'Nueva transferencia'),
+      ('Almacenes', '/inventory/warehouses', 'Nuevo almacén'),
+    ]) {
+      router.go('/');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(location(container), path, reason: label);
+      expect(find.text(title), findsWidgets, reason: label);
+    }
+    for (final path in [
+      '/inventory/adjustments/new',
+      '/inventory/transfers/new',
+    ]) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
+      expect(location(container), path, reason: path);
+    }
   });
 
   testWidgets('AC 34: sin products.read no hay accesos del catálogo y '

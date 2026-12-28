@@ -11,7 +11,16 @@ class ApiError implements Exception {
     this.messages = const [],
     this.retryAfterSeconds,
     this.isNetwork = false,
+    this.details = const {},
   });
+
+  /// Claves del cuerpo que no son parte del formato común.
+  static const Set<String> _commonKeys = {
+    'statusCode',
+    'message',
+    'error',
+    'errorCode',
+  };
 
   /// Si el interceptor adjuntó la causa (la renovación no se pudo hacer), esa
   /// causa es el error que ve el usuario.
@@ -22,7 +31,12 @@ class ApiError implements Exception {
     final body = response.data;
     String? errorCode;
     var messages = const <String>[];
+    var details = const <String, Object?>{};
     if (body is Map) {
+      details = {
+        for (final e in body.entries)
+          if (!_commonKeys.contains(e.key)) '${e.key}': e.value,
+      };
       final code = body['errorCode'];
       if (code is String) errorCode = code;
       final message = body['message'];
@@ -38,6 +52,7 @@ class ApiError implements Exception {
       errorCode: errorCode,
       messages: messages,
       retryAfterSeconds: retryAfter == null ? null : int.tryParse(retryAfter),
+      details: details,
     );
   }
 
@@ -60,6 +75,10 @@ class ApiError implements Exception {
 
   /// No hubo respuesta del servidor.
   final bool isNetwork;
+
+  /// Claves del cuerpo distintas de `statusCode`, `message`, `error` y
+  /// `errorCode` (p. ej. `line`, `sku`, `available` del inventario).
+  final Map<String, Object?> details;
 
   @override
   String toString() =>
