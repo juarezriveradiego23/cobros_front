@@ -72,6 +72,13 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.warehouse_outlined),
                         label: const Text('Existencias'),
                       ),
+                    if (user.can('inventory.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-adjustments'),
+                        onPressed: () => context.push('/inventory/adjustments'),
+                        icon: const Icon(Icons.playlist_add_check_outlined),
+                        label: const Text('Ajustes'),
+                      ),
                     if (user.can('categories.manage'))
                       OutlinedButton.icon(
                         onPressed: () => context.push('/catalog/categories'),
