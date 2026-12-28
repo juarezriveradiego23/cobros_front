@@ -14,6 +14,8 @@ import 'package:cobros_front/features/catalog/presentation/product_form_page.dar
 import 'package:cobros_front/features/catalog/presentation/products_list_page.dart';
 import 'package:cobros_front/features/catalog/presentation/taxonomy_pages.dart';
 import 'package:cobros_front/features/health/presentation/health_page.dart';
+import 'package:cobros_front/features/inventory/presentation/kardex_page.dart';
+import 'package:cobros_front/features/inventory/presentation/stock_list_page.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
 import 'package:cobros_front/features/users/presentation/users_list_page.dart';
@@ -86,6 +88,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UnitsPage(),
       ),
       GoRoute(
+        path: '/inventory/stock',
+        builder: (context, state) => const StockListPage(),
+      ),
+      GoRoute(
+        path: '/inventory/kardex/:variantId/:warehouseId',
+        builder: (context, state) => KardexPage(
+          variantId: state.pathParameters['variantId']!,
+          warehouseId: state.pathParameters['warehouseId']!,
+        ),
+      ),
+      GoRoute(
         path: '/scan',
         builder: (context, state) => const BarcodeScannerPage(),
       ),
@@ -138,6 +151,9 @@ String? authRedirect(AuthState auth, String location) {
       }
       final needed = _catalogAdminPages[location];
       if (needed != null && !user.can(needed)) return '/';
+      final isInventory =
+          location == '/inventory' || location.startsWith('/inventory/');
+      if (isInventory && !user.can('inventory.read')) return '/';
       // /scan solo exige sesión.
       return null;
   }

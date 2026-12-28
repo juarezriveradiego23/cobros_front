@@ -65,6 +65,13 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.inventory_2_outlined),
                         label: const Text('Productos'),
                       ),
+                    if (user.can('inventory.read'))
+                      FilledButton.icon(
+                        key: const Key('home-stock'),
+                        onPressed: () => context.push('/inventory/stock'),
+                        icon: const Icon(Icons.warehouse_outlined),
+                        label: const Text('Existencias'),
+                      ),
                     if (user.can('categories.manage'))
                       OutlinedButton.icon(
                         onPressed: () => context.push('/catalog/categories'),
