@@ -28,15 +28,27 @@ Decimal? parseMoneyInput(String text) {
 }
 
 /// `$1,234.50`. La parte entera se agrupa con `intl` (cabe en un `int`); los
-/// decimales salen del texto del [Decimal], sin pasar por `double`.
-String formatMxn(Decimal value) {
-  final text = value.round(scale: 2).toStringAsFixed(2);
+/// decimales salen del texto del [Decimal], sin pasar por `double`. [scale]
+/// es el número de decimales (4 para costos unitarios: `$10.5714`).
+String formatMxn(Decimal value, {int scale = 2}) {
+  final text = groupDecimalText(
+    value.round(scale: scale).toStringAsFixed(scale),
+  );
+  return text.startsWith('-') ? '-\$${text.substring(1)}' : '\$$text';
+}
+
+/// Agrupa los miles de un número ya en texto (`"-1250.500"` →
+/// `"-1,250.500"`); los decimales se copian tal cual.
+String groupDecimalText(String text) {
   final negative = text.startsWith('-');
   final digits = negative ? text.substring(1) : text;
   final dot = digits.indexOf('.');
-  final whole = _wholeFormat.format(int.parse(digits.substring(0, dot)));
-  return '${negative ? '-' : ''}\$$whole$_decimalSeparator'
-      '${digits.substring(dot + 1)}';
+  final wholeText = dot < 0 ? digits : digits.substring(0, dot);
+  final whole = _wholeFormat.format(int.parse(wholeText));
+  final fraction = dot < 0
+      ? ''
+      : '$_decimalSeparator${digits.substring(dot + 1)}';
+  return '${negative ? '-' : ''}$whole$fraction';
 }
 
 /// Importe para la API: siempre 2 decimales (`"99.90"`).
