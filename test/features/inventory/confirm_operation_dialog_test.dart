@@ -103,7 +103,12 @@ void main() {
       return calls == 1
           ? FakeResponse(
               409,
-              errorJson(409, 'concurrent_update', 'Otra operación…'),
+              errorJson(
+                409,
+                'concurrent_update',
+                'Otra operación modificó las existencias al mismo tiempo; '
+                    'vuelve a intentarlo',
+              ),
             )
           : _ok();
     });

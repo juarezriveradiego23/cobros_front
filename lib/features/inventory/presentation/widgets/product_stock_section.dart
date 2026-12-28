@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
+import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
 import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
 
@@ -30,7 +30,7 @@ class ProductStockSection extends ConsumerWidget {
           ),
           error: (e, _) => Row(
             children: [
-              Expanded(child: Text(AuthFailure.from(e).message)),
+              Expanded(child: Text(InventoryFailure.from(e).message)),
               TextButton(
                 onPressed: () =>
                     ref.invalidate(productStockProvider(productId)),

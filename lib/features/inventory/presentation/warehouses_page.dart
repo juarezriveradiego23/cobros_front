@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/catalog/domain/catalog_models.dart';
+import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
 import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
 import 'package:cobros_front/features/users/domain/user_models.dart';
@@ -50,7 +50,7 @@ class _WarehousesPageState extends ConsumerState<WarehousesPage> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
-        _error = AuthFailure.from(e).message;
+        _error = InventoryFailure.from(e).message;
       });
     }
   }
@@ -118,7 +118,7 @@ class _WarehousesPageState extends ConsumerState<WarehousesPage> {
       _changed();
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(AuthFailure.from(e).message)),
+        SnackBar(content: Text(InventoryFailure.from(e).message)),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -317,7 +317,7 @@ class _WarehouseDialogState extends ConsumerState<_WarehouseDialog> {
       }
       navigator.pop(true);
     } catch (e) {
-      final failure = AuthFailure.from(e);
+      final failure = InventoryFailure.from(e);
       if (!mounted) return;
       setState(() {
         _saving = false;

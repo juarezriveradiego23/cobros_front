@@ -2,7 +2,6 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
 import 'package:cobros_front/features/inventory/domain/adjustment_models.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
@@ -139,7 +138,7 @@ class _AdjustmentFormPageState extends ConsumerState<AdjustmentFormPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = AuthFailure.from(e).message;
+        _loadError = InventoryFailure.from(e).message;
       });
     }
   }

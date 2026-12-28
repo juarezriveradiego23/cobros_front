@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
 import 'package:cobros_front/features/catalog/domain/money.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
@@ -87,7 +86,7 @@ class _TransferDetailPageState extends ConsumerState<TransferDetailPage> {
       _refresh();
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(AuthFailure.from(e).message)),
+        SnackBar(content: Text(InventoryFailure.from(e).message)),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -149,7 +148,7 @@ class _TransferDetailPageState extends ConsumerState<TransferDetailPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(AuthFailure.from(e).message),
+              Text(InventoryFailure.from(e).message),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: _refresh,

@@ -352,14 +352,41 @@ void main() {
         '$_adjustments/adj-1/apply',
         (_) => FakeResponse(
           409,
-          errorJson(409, 'concurrent_update', 'Otra operación…'),
+          errorJson(
+            409,
+            'concurrent_update',
+            'Otra operación modificó las existencias al mismo tiempo; vuelve '
+                'a intentarlo',
+          ),
         ),
       );
       final conflict = await adjustments
           .apply('adj-1', idempotencyKey: 'k')
           .then<InventoryFailure?>((_) => null, onError: InventoryFailure.from);
       expect(conflict!.retryable, isTrue);
-      expect(conflict.message, InventoryFailure.concurrentUpdateMessage);
+      // El mensaje de la API, con punto final; nunca el del catálogo.
+      expect(
+        conflict.message,
+        'Otra operación modificó las existencias al mismo tiempo; vuelve a '
+        'intentarlo.',
+      );
+      adapter.on(
+        'POST',
+        '$_adjustments/adj-1/apply',
+        (_) => FakeResponse(409, {
+          'statusCode': 409,
+          'errorCode': 'concurrent_update',
+        }),
+      );
+      final bare = await adjustments
+          .apply('adj-1', idempotencyKey: 'k')
+          .then<InventoryFailure?>((_) => null, onError: InventoryFailure.from);
+      expect(bare!.message, InventoryFailure.concurrentUpdateMessage);
+      expect(
+        InventoryFailure.concurrentUpdateMessage,
+        'Otro usuario modificó este registro al mismo tiempo; vuelve a '
+        'intentarlo.',
+      );
       adapter.on(
         'POST',
         '$_adjustments/adj-1/apply',

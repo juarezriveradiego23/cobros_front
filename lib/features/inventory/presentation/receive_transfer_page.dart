@@ -2,7 +2,6 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/quantity.dart';
 import 'package:cobros_front/features/inventory/domain/transfer_models.dart';
@@ -66,7 +65,7 @@ class _ReceiveTransferPageState extends ConsumerState<ReceiveTransferPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = AuthFailure.from(e).message;
+        _loadError = InventoryFailure.from(e).message;
       });
     }
   }

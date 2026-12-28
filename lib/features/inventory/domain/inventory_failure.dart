@@ -18,7 +18,12 @@ class InventoryFailure extends AuthFailure {
     final code = e.errorCode;
     final String message;
     if (code == 'concurrent_update') {
-      message = concurrentUpdateMessage;
+      // La API distingue existencias y almacén predeterminado; sin mensaje,
+      // el genérico (nunca el del catálogo, que habla del producto).
+      final server = e.messages.isEmpty ? '' : e.messages.first.trim();
+      message = server.isEmpty
+          ? concurrentUpdateMessage
+          : (server.endsWith('.') ? server : '$server.');
     } else if (_serverMessageCodes.contains(code) && e.messages.isNotEmpty) {
       message = e.messages.first;
     } else {
@@ -37,8 +42,9 @@ class InventoryFailure extends AuthFailure {
     );
   }
 
+  /// `concurrent_update` sin mensaje de la API.
   static const String concurrentUpdateMessage =
-      'Otra operación modificó las existencias al mismo tiempo; vuelve a '
+      'Otro usuario modificó este registro al mismo tiempo; vuelve a '
       'intentarlo.';
 
   /// Errores cuyo mensaje de la API trae la partida, el SKU y el disponible.

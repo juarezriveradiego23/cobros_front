@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
 import 'package:cobros_front/features/catalog/domain/catalog_rules.dart';
 import 'package:cobros_front/features/catalog/domain/money.dart';
 import 'package:cobros_front/features/catalog/presentation/scanner_support.dart';
+import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
 import 'package:cobros_front/features/inventory/domain/quantity.dart';
 import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
@@ -91,7 +91,7 @@ class _StockListPageState extends ConsumerState<StockListPage> {
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;
-      final message = AuthFailure.from(e).message;
+      final message = InventoryFailure.from(e).message;
       setState(() {
         _loading = false;
         _error = message;

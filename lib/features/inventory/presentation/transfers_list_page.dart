@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:cobros_front/features/auth/domain/auth_failure.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
+import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/transfer_models.dart';
 import 'package:cobros_front/features/inventory/presentation/adjustments_list_page.dart';
 import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
@@ -75,7 +75,7 @@ class _TransfersListPageState extends ConsumerState<TransfersListPage> {
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;
-      final message = AuthFailure.from(e).message;
+      final message = InventoryFailure.from(e).message;
       setState(() {
         _loading = false;
         _error = message;
