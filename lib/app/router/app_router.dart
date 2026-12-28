@@ -23,6 +23,7 @@ import 'package:cobros_front/features/inventory/presentation/stock_list_page.dar
 import 'package:cobros_front/features/inventory/presentation/transfer_detail_page.dart';
 import 'package:cobros_front/features/inventory/presentation/transfer_form_page.dart';
 import 'package:cobros_front/features/inventory/presentation/transfers_list_page.dart';
+import 'package:cobros_front/features/inventory/presentation/warehouses_page.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
 import 'package:cobros_front/features/users/presentation/users_list_page.dart';
@@ -159,6 +160,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/inventory/warehouses',
+        builder: (context, state) => const WarehousesPage(),
+      ),
+      GoRoute(
         path: '/scan',
         builder: (context, state) => const BarcodeScannerPage(),
       ),
@@ -227,6 +232,10 @@ String? authRedirect(AuthState auth, String location) {
       final isInventory =
           location == '/inventory' || location.startsWith('/inventory/');
       if (isInventory && !user.can('inventory.read')) return '/';
+      if (location == '/inventory/warehouses' &&
+          !user.can('warehouses.manage')) {
+        return '/';
+      }
       if (_isDocumentForm(location, '/inventory/adjustments') &&
           !user.can('inventory.adjust')) {
         return '/inventory/adjustments';
