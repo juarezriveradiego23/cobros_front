@@ -16,3 +16,7 @@ final paymentsApiProvider = Provider<PaymentsApi>(
 final ticketSettingsApiProvider = Provider<TicketSettingsApi>(
   (ref) => TicketSettingsApi(ref.watch(dioProvider)),
 );
+
+/// Comprimir los PDF del ticket y del corte. Las pruebas de widget lo
+/// sobrescriben con `false` para leer el texto con `test/helpers/pdf_text.dart`.
+final pdfCompressionProvider = Provider<bool>((ref) => true);
