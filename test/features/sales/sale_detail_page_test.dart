@@ -337,6 +337,31 @@ void main() {
     expect(cost(3), r'Costo $4.5000');
   });
 
+  testWidgets('venta cancelada: la partida sin costo no se marca como '
+      '"Costo pendiente"', (tester) async {
+    final lines = caseALinesJson(onHand: null);
+    await _open(
+      tester,
+      detail: saleDetailJson(
+        status: 'cancelled',
+        lines: [
+          {...lines[0], 'unitCost': null, 'costStatus': 'cancelled'},
+          {...lines[1], 'unitCost': '4.5000', 'costStatus': 'costed'},
+        ],
+      ),
+    );
+    final cancelled = tester.widget<Text>(
+      find.byKey(const Key('sale-line-cost-1')),
+    );
+    expect(cancelled.data, 'Sin costo (venta cancelada)');
+    expect(cancelled.style, isNull);
+    expect(find.text('Costo pendiente'), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('sale-line-cost-2'))).data,
+      r'Costo $4.5000',
+    );
+  });
+
   testWidgets('la venta cancelada muestra sus reembolsos con el estado y la '
       'referencia enmascarada', (tester) async {
     await _open(

@@ -140,7 +140,9 @@ class _DetailView extends StatelessWidget {
                 // Solo con inventory.read_costs (la API manda costStatus).
                 if (l.costStatus case final status?)
                   Text(
-                    status.isPending || l.unitCost == null
+                    status == LineCostStatus.cancelled
+                        ? 'Sin costo (venta cancelada)'
+                        : status.isPending || l.unitCost == null
                         ? 'Costo pendiente'
                         : 'Costo ${formatUnitCost(l.unitCost!)}'
                               '${status == LineCostStatus.resolved ? ' (resuelto)' : ''}',

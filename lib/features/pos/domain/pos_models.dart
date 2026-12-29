@@ -191,12 +191,14 @@ class TaxDetail {
 }
 
 /// Costo de una partida vendida: `costed` salió con costo; `resolved` salió
-/// sin costo y las entradas lo costearon; `partial` y `pending` aún no.
+/// sin costo y las entradas lo costearon; `partial` y `pending` aún no;
+/// `cancelled` salió sin costo y la venta se canceló (ya no está pendiente).
 enum LineCostStatus {
   costed('costed'),
   resolved('resolved'),
   partial('partial'),
-  pending('pending');
+  pending('pending'),
+  cancelled('cancelled');
 
   const LineCostStatus(this.apiValue);
 
