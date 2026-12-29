@@ -10,11 +10,10 @@ import 'package:cobros_front/shared/files/document_exporter.dart';
 
 /// Genera el PDF de un documento de rollo; las pruebas lo sustituyen para
 /// simular una falla.
-typedef RollPdfBuilder =
-    Future<Uint8List> Function(
-      TicketContent content, {
-      required bool compress,
-    });
+typedef RollPdfBuilder = Future<Uint8List> Function(
+  TicketContent content, {
+  required bool compress,
+});
 
 final rollPdfBuilderProvider = Provider<RollPdfBuilder>(
   (ref) =>
