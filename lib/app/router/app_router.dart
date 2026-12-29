@@ -29,6 +29,9 @@ import 'package:cobros_front/features/inventory/presentation/transfer_detail_pag
 import 'package:cobros_front/features/inventory/presentation/transfer_form_page.dart';
 import 'package:cobros_front/features/inventory/presentation/transfers_list_page.dart';
 import 'package:cobros_front/features/inventory/presentation/warehouses_page.dart';
+import 'package:cobros_front/features/pos/presentation/pos_page.dart';
+import 'package:cobros_front/features/pos/presentation/sale_completed_page.dart';
+import 'package:cobros_front/features/sales/domain/sale_models.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
 import 'package:cobros_front/features/users/presentation/users_list_page.dart';
@@ -170,6 +173,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       // Rutas planas: abrir el corte no construye la lista de sesiones (que
       // exige otro permiso) ni la caja debajo.
+      GoRoute(path: '/pos', builder: (context, state) => const PosPage()),
+      GoRoute(
+        path: '/pos/done/:saleId',
+        builder: (context, state) => SaleCompletedPage(
+          saleId: state.pathParameters['saleId']!,
+          sale: state.extra is SaleDetail ? state.extra! as SaleDetail : null,
+        ),
+      ),
       GoRoute(path: '/cash', builder: (context, state) => const CashPage()),
       GoRoute(
         path: '/cash/registers',
@@ -223,6 +234,7 @@ bool _isDocumentForm(
 /// Ruta y permiso de las pantallas de venta y caja (design §16.5) salvo
 /// `/cash/sessions/<id>`, que admite `reports.cash` o `cash.close`.
 const Map<String, String> _commercePages = {
+  '/pos': 'sales.create',
   '/cash': 'cash.open',
   '/cash/sessions': 'reports.cash',
   '/cash/registers': 'cash_registers.manage',
@@ -232,6 +244,7 @@ const Map<String, String> _commercePages = {
 String? _commerceRedirect(CurrentUser user, String location) {
   final needed = _commercePages[location];
   if (needed != null) return user.can(needed) ? null : '/';
+  if (location.startsWith('/pos/') && !user.can('sales.create')) return '/';
   if (location.startsWith('/cash/sessions/') &&
       !user.can('reports.cash') &&
       !user.can('cash.close')) {

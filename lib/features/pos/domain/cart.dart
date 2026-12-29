@@ -115,6 +115,8 @@ class CartLine {
 
   CartLine copyWith({
     Decimal? quantity,
+    Decimal? unitPrice,
+    TaxProfile? taxProfile,
     Decimal? knownOnHand,
     bool? Function()? stockWarning,
     DiscountInput? Function()? discount,
@@ -126,8 +128,8 @@ class CartLine {
     unitSymbol: unitSymbol,
     precision: precision,
     allowsFraction: allowsFraction,
-    unitPrice: unitPrice,
-    taxProfile: taxProfile,
+    unitPrice: unitPrice ?? this.unitPrice,
+    taxProfile: taxProfile ?? this.taxProfile,
     knownOnHand: knownOnHand ?? this.knownOnHand,
     stockWarning: stockWarning == null ? this.stockWarning : stockWarning(),
     quantity: quantity ?? this.quantity,

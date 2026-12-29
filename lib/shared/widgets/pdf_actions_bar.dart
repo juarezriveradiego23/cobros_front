@@ -8,6 +8,24 @@ import 'package:cobros_front/features/sales/presentation/sales_providers.dart';
 import 'package:cobros_front/features/sales/presentation/ticket_fonts.dart';
 import 'package:cobros_front/shared/files/document_exporter.dart';
 
+/// Genera el PDF de un documento de rollo; las pruebas lo sustituyen para
+/// simular una falla.
+typedef RollPdfBuilder =
+    Future<Uint8List> Function(
+      TicketContent content, {
+      required bool compress,
+    });
+
+final rollPdfBuilderProvider = Provider<RollPdfBuilder>(
+  (ref) =>
+      (content, {required compress}) async => buildRollPdf(
+        content,
+        await TicketFonts.load(),
+        compress: compress,
+        title: content.filename,
+      ),
+);
+
 /// Compartir, Descargar PDF e Imprimir (si hay impresora y [allowPrint]) de un
 /// documento de rollo de 80 mm (ticket o corte, design §16.9). Los bytes se
 /// generan al montarse y otra vez solo si cambia [content] (así Compartir no
@@ -75,16 +93,11 @@ class _PdfActionsBarState extends ConsumerState<PdfActionsBar> {
     final generation = ++_generation;
     final content = widget.content;
     final compress = ref.read(pdfCompressionProvider);
+    final build = ref.read(rollPdfBuilderProvider);
     _bytes = null;
     _generating = true;
     try {
-      final fonts = await TicketFonts.load();
-      final bytes = await buildRollPdf(
-        content,
-        fonts,
-        compress: compress,
-        title: content.filename,
-      );
+      final bytes = await build(content, compress: compress);
       if (!mounted || generation != _generation) return;
       setState(() {
         _bytes = bytes;

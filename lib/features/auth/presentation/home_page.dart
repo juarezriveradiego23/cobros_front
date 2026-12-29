@@ -53,6 +53,13 @@ class HomePage extends ConsumerWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
+                    if (user.can('sales.create'))
+                      FilledButton.icon(
+                        key: const Key('home-pos'),
+                        onPressed: () => context.push('/pos'),
+                        icon: const Icon(Icons.point_of_sale),
+                        label: const Text('Punto de venta'),
+                      ),
                     if (user.can('cash.open'))
                       FilledButton.icon(
                         key: const Key('home-cash'),

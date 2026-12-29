@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cobros_front/app/router/app_router.dart';
+import 'package:cobros_front/core/device/device_id.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
+import 'package:cobros_front/features/pos/data/pos_cart_store.dart';
 import 'package:cobros_front/features/sales/presentation/sales_providers.dart';
 import 'package:cobros_front/features/sales/presentation/ticket_fonts.dart';
 import 'package:cobros_front/shared/files/document_exporter.dart';
@@ -12,6 +15,7 @@ import 'auth_fakes.dart';
 import 'auth_fixtures.dart';
 import 'fake_document_exporter.dart';
 import 'fake_sales_api.dart';
+import 'memory_pos_cart_store.dart';
 
 /// Carga las fuentes del PDF fuera del reloj falso de `testWidgets` (en
 /// `setUpAll`); así la generación del PDF termina dentro de `pump`.
@@ -51,6 +55,52 @@ Future<void> pumpCommerce(
   );
   await tester.pumpAndSettle();
 }
+
+/// Permisos del Cajero (design §5.3).
+const Set<String> cashierPermissions = {
+  'products.read',
+  'inventory.read',
+  'sales.create',
+  'sales.read',
+  'cash.open',
+  'cash.close',
+  'cash.movements',
+};
+
+/// Monta la app completa (router incluido) con las APIs de [backend], el
+/// carrito en [store] y el usuario con [permissions], y abre [location].
+Future<ProviderContainer> pumpCommerceApp(
+  WidgetTester tester, {
+  required FakeSalesBackend backend,
+  required String location,
+  MemoryPosCartStore? store,
+  Set<String> permissions = cashierPermissions,
+  FakeDocumentExporter? exporter,
+  List<Override> overrides = const [],
+}) async {
+  final container = await pumpCobrosApp(tester, [
+    ...authOverrides(
+      FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+    ),
+    ...backend.overrides,
+    posCartStoreProvider.overrideWithValue(store ?? MemoryPosCartStore()),
+    deviceIdProvider.overrideWith(
+      (ref) async => '6f1c2a5e-6a7b-4c1d-9e2f-0a1b2c3d4e5f',
+    ),
+    documentExporterProvider.overrideWithValue(
+      exporter ?? FakeDocumentExporter(),
+    ),
+    pdfCompressionProvider.overrideWithValue(false),
+    ...overrides,
+  ]);
+  container.read(appRouterProvider).go(location);
+  await tester.pumpAndSettle();
+  return container;
+}
+
+/// Ruta actual del router.
+String currentLocation(ProviderContainer container) =>
+    container.read(appRouterProvider).state.uri.path;
 
 /// Botón "Abrir" que abre un diálogo con [open] y guarda su resultado.
 class DialogLauncher<T> extends StatefulWidget {
