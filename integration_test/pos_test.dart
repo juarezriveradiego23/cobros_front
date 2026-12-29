@@ -302,7 +302,12 @@ void main() {
     await tester.pumpAndSettle();
     final option = find.byKey(const Key('open-register-$_registerCode'));
     if (!_present(option)) fail('$_registerCode no está libre');
-    await _tap(tester, option.last);
+    // Se toca el texto del renglón del menú: el centro del DropdownMenuItem
+    // no recibe el toque ("would not hit test").
+    await _tap(
+      tester,
+      find.descendant(of: option.last, matching: find.byType(Text)),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(floatField, '500.00');
     await tester.pump();
@@ -352,12 +357,6 @@ void main() {
       tester,
       () => _enabled(tester, charge),
       waitingFor: 'el botón Cobrar habilitado',
-    );
-    // El aviso "Caja abierta" tapa el botón Cobrar mientras se ve.
-    await _pumpUntil(
-      tester,
-      () => !_present(find.byType(SnackBar)),
-      waitingFor: 'que se oculte el aviso de la caja',
     );
     await _tap(tester, charge);
     final total = find.byKey(const Key('checkout-total'));
