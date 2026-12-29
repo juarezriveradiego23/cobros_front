@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cobros_front/features/sales/domain/sales_failure.dart';
+
 import '../../helpers/commerce_harness.dart';
 import '../../helpers/fake_document_exporter.dart';
 import '../../helpers/fake_inventory_api.dart';
@@ -71,6 +73,9 @@ List<String?> _cancelKeys(FakeSalesBackend backend) => [
     if (r.method == 'POST' && r.uri.path == saleCancelPath('sale-1'))
       r.headers['Idempotency-Key'] as String?,
 ];
+
+bool _enabled(WidgetTester tester, Key key) =>
+    tester.widget<TextField>(find.byKey(key)).enabled ?? true;
 
 void main() {
   setUpAll(preloadTicketFonts);
@@ -191,6 +196,119 @@ void main() {
     await tester.tap(find.byKey(_confirm));
     await tester.pumpAndSettle();
     expect(_cancelKeys(backend), ['key-1', 'key-1']);
+  });
+
+  testWidgets('tras un error de red el motivo y el supervisor quedan '
+      'bloqueados y el reintento repite clave y motivo', (tester) async {
+    final backend = await _open(
+      tester,
+      onCancel: (call) => call == 1
+          ? const FakeResponse.networkError()
+          : FakeResponse(200, saleDetailJson(status: 'cancelled')),
+    );
+    await _fillCancel(tester, username: 'gerente', pin: '135790');
+    expect(find.byKey(const Key('cancel-retry-locked')), findsNothing);
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, const Key('cancel-reason')), isFalse);
+    expect(_enabled(tester, const Key('cancel-supervisor-username')), isFalse);
+    expect(_enabled(tester, const Key('cancel-supervisor-pin')), isFalse);
+    expect(find.byKey(const Key('cancel-retry-locked')), findsOneWidget);
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(_cancelKeys(backend), ['key-1', 'key-1']);
+    final bodies = [
+      for (final r in backend.adapter.requests)
+        if (r.method == 'POST') r.data,
+    ];
+    expect(bodies.first, bodies.last);
+    expect(find.text('Cancelada'), findsOneWidget);
+  });
+
+  testWidgets('un PIN incorrecto en el reintento habilita de nuevo al '
+      'supervisor; el motivo sigue bloqueado', (tester) async {
+    final backend = await _open(
+      tester,
+      onCancel: (call) => switch (call) {
+        1 => const FakeResponse.networkError(),
+        2 => FakeResponse(
+          403,
+          errorJson(
+            403,
+            'invalid_supervisor_credentials',
+            'Usuario o PIN del supervisor incorrectos',
+          ),
+        ),
+        _ => FakeResponse(200, saleDetailJson(status: 'cancelled')),
+      },
+    );
+    await _fillCancel(tester, username: 'gerente', pin: '111111');
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, const Key('cancel-supervisor-pin')), isTrue);
+    expect(_enabled(tester, const Key('cancel-supervisor-username')), isTrue);
+    expect(fieldText(tester, const Key('cancel-supervisor-pin')), '');
+    expect(_enabled(tester, const Key('cancel-reason')), isFalse);
+    expect(find.byKey(const Key('cancel-retry-locked')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('cancel-supervisor-pin')),
+      '135790',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(_cancelKeys(backend), ['key-1', 'key-1', 'key-1']);
+    expect(find.text('Cancelada'), findsOneWidget);
+  });
+
+  testWidgets('409 idempotency_key_reused con la venta ya cancelada cierra '
+      'con éxito', (tester) async {
+    final backend = await _open(
+      tester,
+      permissions: const {'sales.read', 'sales.cancel'},
+      onCancel: (_) => FakeResponse(
+        409,
+        errorJson(409, 'idempotency_key_reused', 'Clave reutilizada'),
+      ),
+    );
+    await _fillCancel(tester);
+    backend.adapter.on(
+      'GET',
+      salePath('sale-1'),
+      (_) => FakeResponse(200, saleDetailJson(status: 'cancelled')),
+    );
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_confirm), findsNothing);
+    expect(find.text('Cancelada'), findsOneWidget);
+    expect(find.text('Venta MATRIZ-000123 cancelada'), findsOneWidget);
+    expect(
+      find.text(SalesFailure.messages['idempotency_key_reused']!),
+      findsNothing,
+    );
+  });
+
+  testWidgets('409 idempotency_key_reused con la venta vigente avisa el '
+      'error', (tester) async {
+    await _open(
+      tester,
+      permissions: const {'sales.read', 'sales.cancel'},
+      onCancel: (_) => FakeResponse(
+        409,
+        errorJson(409, 'idempotency_key_reused', 'Clave reutilizada'),
+      ),
+    );
+    await _fillCancel(tester);
+    await tester.tap(find.byKey(_confirm));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_confirm), findsNothing);
+    expect(
+      find.text(SalesFailure.messages['idempotency_key_reused']!),
+      findsOneWidget,
+    );
+    expect(find.text('Venta MATRIZ-000123 cancelada'), findsNothing);
   });
 
   testWidgets('tras cancelar, Compartir entrega un PDF con "CANCELADA" y el '

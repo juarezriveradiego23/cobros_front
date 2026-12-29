@@ -13,8 +13,14 @@ import 'package:cobros_front/features/sales/presentation/sales_providers.dart';
 /// y PIN del supervisor. La clave se toma al abrir y se repite en cada envío
 /// mientras siga abierto: un PIN incorrecto deja el diálogo abierto (PIN
 /// vacío, motivo y usuario intactos) y un error reintentable cambia el botón
-/// a "Reintentar". Cualquier otro error cierra, avisa y refresca el detalle.
-/// Con 200 cierra con la venta cancelada.
+/// a "Reintentar". Al reintentar con la misma clave el motivo y el supervisor
+/// quedan bloqueados, como en `ConfirmOperationDialog`: para cambiarlos hay
+/// que cerrar y volver a empezar (clave nueva). Solo un PIN incorrecto en el
+/// reintento vuelve a habilitar al supervisor, que no entra al hash de la
+/// clave. Si la API responde `idempotency_key_reused`, se consulta la venta:
+/// si ya está cancelada, cierra con ella como si fuera un 200. Cualquier otro
+/// error cierra, avisa y refresca el detalle. Con 200 cierra con la venta
+/// cancelada.
 class CancelSaleDialog extends ConsumerStatefulWidget {
   const CancelSaleDialog({super.key, required this.sale});
 
@@ -87,6 +93,14 @@ class _CancelSaleDialogState extends ConsumerState<CancelSaleDialog> {
     } catch (e) {
       final failure = SalesFailure.from(e);
       if (!mounted) return;
+      if (failure.code == 'idempotency_key_reused') {
+        final current = await _currentSale();
+        if (!mounted) return;
+        if (current?.status == SaleStatus.cancelled) {
+          navigator.pop(current);
+          return;
+        }
+      }
       if (failure.code == 'invalid_supervisor_credentials') {
         _pin.clear();
         setState(() {
@@ -104,6 +118,15 @@ class _CancelSaleDialogState extends ConsumerState<CancelSaleDialog> {
         navigator.pop();
         messenger.showSnackBar(SnackBar(content: Text(failure.message)));
       }
+    }
+  }
+
+  /// La venta como está en el servidor, o `null` si no se pudo consultar.
+  Future<SaleDetail?> _currentSale() async {
+    try {
+      return await ref.read(salesApiProvider).get(widget.sale.id);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -143,17 +166,26 @@ class _CancelSaleDialogState extends ConsumerState<CancelSaleDialog> {
               TextField(
                 key: const Key('cancel-reason'),
                 controller: _reason,
-                enabled: !_sending,
+                enabled: !_sending && !_retry,
                 maxLength: _reasonMax,
                 decoration: const InputDecoration(labelText: 'Motivo'),
                 onChanged: (_) => setState(() {}),
               ),
+              if (_retry)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Para cambiar el motivo, cierra y vuelve a empezar',
+                    key: const Key('cancel-retry-locked'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (needsSupervisor)
                 SupervisorFields(
                   username: _username,
                   pin: _pin,
                   pinError: _pinError,
-                  enabled: !_sending,
+                  enabled: !_sending && (!_retry || _pinError != null),
                   keyPrefix: 'cancel-supervisor',
                   title: 'Autoriza un supervisor con permiso para cancelar',
                   onChanged: () => setState(() {}),
