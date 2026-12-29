@@ -19,6 +19,7 @@ Future<FakeSalesBackend> _open(
   Set<String> permissions = const {'sales.read', 'sales.create'},
   FakeResponse Function(int call)? onCancel,
   FakeDocumentExporter? exporter,
+  Map<String, dynamic>? detail,
 }) async {
   final backend = FakeSalesBackend();
   var calls = 0;
@@ -26,7 +27,8 @@ Future<FakeSalesBackend> _open(
     ..on(
       'GET',
       salePath('sale-1'),
-      (_) => FakeResponse(200, saleDetailJson(sessionOpen: sessionOpen)),
+      (_) =>
+          FakeResponse(200, detail ?? saleDetailJson(sessionOpen: sessionOpen)),
     )
     ..on(
       'POST',
@@ -309,6 +311,30 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Venta MATRIZ-000123 cancelada'), findsNothing);
+  });
+
+  testWidgets('con costos: costo resuelto o "Costo pendiente" por partida; '
+      'sin la clave (sin inventory.read_costs) no hay costo', (tester) async {
+    await _open(tester);
+    expect(find.byKey(const Key('sale-line-cost-1')), findsNothing);
+    expect(find.textContaining('Costo'), findsNothing);
+    final lines = caseALinesJson(onHand: null);
+    await tester.pumpWidget(const SizedBox());
+    await _open(
+      tester,
+      detail: saleDetailJson(
+        lines: [
+          {...lines[0], 'unitCost': '12.0000', 'costStatus': 'resolved'},
+          {...lines[1], 'unitCost': null, 'costStatus': 'pending'},
+          {...lines[2], 'unitCost': '4.5000', 'costStatus': 'costed'},
+        ],
+      ),
+    );
+    String? cost(int line) =>
+        tester.widget<Text>(find.byKey(Key('sale-line-cost-$line'))).data;
+    expect(cost(1), r'Costo $12.0000 (resuelto)');
+    expect(cost(2), 'Costo pendiente');
+    expect(cost(3), r'Costo $4.5000');
   });
 
   testWidgets('tras cancelar, Compartir entrega un PDF con "CANCELADA" y el '

@@ -39,6 +39,7 @@ class InventoryApi {
     bool belowMinimum = false,
     bool nonZero = false,
     bool negative = false,
+    bool costPending = false,
     int page = 1,
     int pageSize = 20,
   }) => inventoryCall(() async {
@@ -50,6 +51,7 @@ class InventoryApi {
         if (belowMinimum) 'belowMinimum': 'true',
         if (nonZero) 'nonZero': 'true',
         if (negative) 'negative': 'true',
+        if (costPending) 'costPending': 'true',
         'page': page,
         'pageSize': pageSize,
       },

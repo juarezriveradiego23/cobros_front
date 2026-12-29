@@ -328,6 +328,12 @@ class _KardexHeader extends StatelessWidget {
               'Costo promedio '
               '${averageCost == null ? 'sin costo' : formatUnitCost(averageCost)}',
             ),
+          if (balance.hasCostPending)
+            Text(
+              'Costo pendiente: ${unit.format(balance.costPendingQuantity!)}',
+              key: const Key('kardex-cost-pending'),
+              style: TextStyle(color: theme.colorScheme.tertiary),
+            ),
         ],
       ),
     );
@@ -357,6 +363,8 @@ class _KardexRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final unitCost = entry.unitCost;
     final averageAfter = entry.averageCostAfter;
+    final pending = entry.costPendingQuantity;
+    final resolution = entry.costResolution;
     return ListTile(
       title: Row(
         children: [
@@ -387,6 +395,50 @@ class _KardexRow extends StatelessWidget {
               'Promedio '
               '${averageAfter == null ? '—' : formatUnitCost(averageAfter)}',
             ),
+          if (pending != null && pending > Decimal.zero)
+            Text(
+              'Costo pendiente: ${unit.format(pending)}',
+              key: Key('kardex-cost-pending-${entry.id}'),
+              style: TextStyle(color: colors.tertiary),
+            ),
+          if (showCosts && resolution != null && resolution.sources.isNotEmpty)
+            Wrap(
+              key: Key('kardex-cost-resolution-${entry.id}'),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  resolution.status == CostResolutionStatus.resolved
+                      ? 'Costo resuelto '
+                            '${formatUnitCost(resolution.unitCost!)} · de'
+                      : 'Resuelto '
+                            '${unit.format(resolution.resolvedQuantity)} · de',
+                ),
+                for (final link in resolution.sources)
+                  _CostLinkButton(
+                    owner: entry.id,
+                    link: link,
+                    canOpenSales: canOpenSales,
+                  ),
+              ],
+            ),
+          if (showCosts)
+            for (final link in entry.resolves)
+              Wrap(
+                key: Key('kardex-resolves-${entry.id}-${link.movementId}'),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Costeó'),
+                  _CostLinkButton(
+                    owner: entry.id,
+                    link: link,
+                    canOpenSales: canOpenSales,
+                  ),
+                  Text(
+                    '(${unit.format(link.quantity)} a '
+                    '${formatUnitCost(link.unitCost)})',
+                  ),
+                ],
+              ),
         ],
       ),
       trailing: Column(
@@ -400,6 +452,37 @@ class _KardexRow extends StatelessWidget {
           Text('Saldo ${unit.format(entry.onHandAfter)}'),
         ],
       ),
+    );
+  }
+}
+
+/// Folio del documento del otro lado de una resolución de costo; abre el
+/// documento como el folio del renglón (la venta, solo con `sales.read`).
+class _CostLinkButton extends StatelessWidget {
+  const _CostLinkButton({
+    required this.owner,
+    required this.link,
+    required this.canOpenSales,
+  });
+
+  final String owner;
+  final CostLink link;
+  final bool canOpenSales;
+
+  @override
+  Widget build(BuildContext context) {
+    final document = link.document;
+    final label = document?.folio ?? link.type.label;
+    if (document == null || (document.type == 'sale' && !canOpenSales)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(label),
+      );
+    }
+    return TextButton(
+      key: Key('kardex-cost-link-$owner-${link.movementId}'),
+      onPressed: () => context.push<Object?>(document.path),
+      child: Text(label),
     );
   }
 }

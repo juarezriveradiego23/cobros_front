@@ -249,6 +249,7 @@ class StockEntry {
     this.averageCost,
     this.stockValue,
     this._isNegative,
+    this.costPendingQuantity,
   });
 
   factory StockEntry.fromJson(Map<String, dynamic> json) => StockEntry(
@@ -262,6 +263,7 @@ class StockEntry {
     updatedAt: _dateOrNull(json['updatedAt']),
     averageCost: decimalOrNull(json['averageCost']),
     stockValue: decimalOrNull(json['stockValue']),
+    costPendingQuantity: decimalOrNull(json['costPendingQuantity']),
   );
 
   final WarehouseRef warehouse;
@@ -284,6 +286,14 @@ class StockEntry {
 
   final bool? _isNegative;
 
+  /// Vendido sin costo que ninguna entrada ha costeado. Solo en el listado de
+  /// existencias y en el saldo del kardex (`null` en los demás).
+  final Decimal? costPendingQuantity;
+
+  /// Hay ventas pendientes de costo.
+  bool get hasCostPending =>
+      costPendingQuantity != null && costPendingQuantity! > Decimal.zero;
+
   /// Existencia menor que 0 (ventas con `allow_negative_stock`): `isNegative`
   /// de la API o, si no viene, `onHand < 0`.
   bool get isNegative => _isNegative ?? onHand < Decimal.zero;
@@ -302,6 +312,7 @@ class StockRow extends StockEntry {
     super.averageCost,
     super.stockValue,
     super.isNegative,
+    super.costPendingQuantity,
     required this.inventoryId,
     required this.variant,
     required this.product,
@@ -321,6 +332,7 @@ class StockRow extends StockEntry {
       averageCost: e.averageCost,
       stockValue: e.stockValue,
       isNegative: e.isNegative,
+      costPendingQuantity: e.costPendingQuantity,
       inventoryId: json['inventoryId'] as String,
       variant: VariantRef.fromJson(_map(json['variant'])),
       product: ProductRef.fromJson(_map(json['product'])),
@@ -462,6 +474,88 @@ class DocumentRef {
   };
 }
 
+/// El movimiento del otro lado de un tramo de costo resuelto: la entrada que
+/// costeó una venta o la venta que costeó una entrada.
+class CostLink {
+  const CostLink({
+    required this.movementId,
+    required this.sequence,
+    required this.type,
+    this.document,
+    required this.quantity,
+    required this.unitCost,
+    required this.amount,
+  });
+
+  factory CostLink.fromJson(Map<String, dynamic> json) {
+    final document = json['document'];
+    return CostLink(
+      movementId: json['movementId'] as String,
+      sequence: json['sequence'] as int,
+      type: MovementType.fromApi(json['type'] as String),
+      document: document == null ? null : DocumentRef.fromJson(_map(document)),
+      quantity: quantityFromJson(json['quantity']),
+      unitCost: Decimal.parse(json['unitCost'] as String),
+      amount: Decimal.parse(json['amount'] as String),
+    );
+  }
+
+  final String movementId;
+  final int sequence;
+  final MovementType type;
+  final DocumentRef? document;
+  final Decimal quantity;
+  final Decimal unitCost;
+  final Decimal amount;
+}
+
+/// Estado del costo de una venta que salió sin costo.
+enum CostResolutionStatus {
+  pending('pending'),
+  partial('partial'),
+  resolved('resolved'),
+  cancelled('cancelled');
+
+  const CostResolutionStatus(this.apiValue);
+
+  final String apiValue;
+
+  static CostResolutionStatus fromApi(String value) =>
+      values.firstWhere((s) => s.apiValue == value);
+}
+
+/// Costo de una salida de venta sin costo (solo con `inventory.read_costs`).
+class CostResolution {
+  const CostResolution({
+    required this.status,
+    required this.resolvedQuantity,
+    required this.pendingQuantity,
+    this.unitCost,
+    required this.sources,
+  });
+
+  factory CostResolution.fromJson(Map<String, dynamic> json) => CostResolution(
+    status: CostResolutionStatus.fromApi(json['status'] as String),
+    resolvedQuantity: quantityFromJson(json['resolvedQuantity']),
+    pendingQuantity: quantityFromJson(json['pendingQuantity']),
+    unitCost: decimalOrNull(json['unitCost']),
+    sources: [
+      for (final e in json['sources'] as List<dynamic>)
+        CostLink.fromJson(_map(e)),
+    ],
+  );
+
+  final CostResolutionStatus status;
+  final Decimal resolvedQuantity;
+  final Decimal pendingQuantity;
+
+  /// Solo con [CostResolutionStatus.resolved].
+  final Decimal? unitCost;
+
+  /// Entradas que la costearon, por `sequence`.
+  final List<CostLink> sources;
+}
+
 class KardexEntry {
   const KardexEntry({
     required this.id,
@@ -475,10 +569,14 @@ class KardexEntry {
     this.actor,
     this.unitCost,
     this.averageCostAfter,
+    this.costPendingQuantity,
+    this.costResolution,
+    this.resolves = const [],
   });
 
   factory KardexEntry.fromJson(Map<String, dynamic> json) {
     final document = json['document'];
+    final resolution = json['costResolution'];
     return KardexEntry(
       id: json['id'] as String,
       sequence: json['sequence'] as int,
@@ -491,6 +589,14 @@ class KardexEntry {
       actor: ActorRef.fromJsonOrNull(json['actor']),
       unitCost: decimalOrNull(json['unitCost']),
       averageCostAfter: decimalOrNull(json['averageCostAfter']),
+      costPendingQuantity: decimalOrNull(json['costPendingQuantity']),
+      costResolution: resolution == null
+          ? null
+          : CostResolution.fromJson(_map(resolution)),
+      resolves: [
+        for (final e in json['resolves'] as List<dynamic>? ?? const [])
+          CostLink.fromJson(_map(e)),
+      ],
     );
   }
 
@@ -507,6 +613,16 @@ class KardexEntry {
   final ActorRef? actor;
   final Decimal? unitCost;
   final Decimal? averageCostAfter;
+
+  /// Venta que salió sin costo: lo que falta costear (`0` si ya no o si se
+  /// canceló); `null` en los demás renglones.
+  final Decimal? costPendingQuantity;
+
+  /// Solo con `inventory.read_costs`, en la venta que salió sin costo.
+  final CostResolution? costResolution;
+
+  /// Solo con `inventory.read_costs`, en las entradas: las ventas que costeó.
+  final List<CostLink> resolves;
 }
 
 /// `GET /inventory/variants/:v/warehouses/:w/kardex`.
