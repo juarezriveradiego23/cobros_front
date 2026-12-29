@@ -293,6 +293,7 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
         final flags = [
           if (s.flags.hasRejectedPayment) 'Pago rechazado',
           if (s.flags.hasPendingTransfer) 'Transferencia pendiente',
+          if (s.flags.hasPendingRefund) 'Reembolso pendiente',
         ];
         return ListTile(
           key: Key('sale-row-${s.id}'),

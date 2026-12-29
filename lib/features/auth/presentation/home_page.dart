@@ -81,6 +81,13 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.account_balance_outlined),
                         label: const Text('Transferencias por verificar'),
                       ),
+                    if (user.can('payments.refund'))
+                      OutlinedButton.icon(
+                        key: const Key('home-refunds'),
+                        onPressed: () => context.push('/refunds'),
+                        icon: const Icon(Icons.currency_exchange),
+                        label: const Text('Reembolsos'),
+                      ),
                     if (user.can('reports.cash'))
                       OutlinedButton.icon(
                         key: const Key('home-cash-sessions'),

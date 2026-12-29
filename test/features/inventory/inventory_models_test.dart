@@ -121,4 +121,95 @@ void main() {
     expect(entry('-2').isNegative, isTrue);
     expect(entry('2').isNegative, isFalse);
   });
+
+  group('costo de lo vendido sin existencia', () {
+    test('costPendingQuantity en el saldo; sin la clave queda en null', () {
+      final pending = StockRow.fromJson({
+        ...stockRowJson(),
+        'costPendingQuantity': '2.500',
+      });
+      expect(pending.costPendingQuantity, Decimal.parse('2.5'));
+      expect(pending.hasCostPending, isTrue);
+      final none = StockEntry.fromJson({
+        ...stockEntryJson(),
+        'costPendingQuantity': '0',
+      });
+      expect(none.hasCostPending, isFalse);
+      final absent = StockEntry.fromJson(stockEntryJson());
+      expect(absent.costPendingQuantity, isNull);
+      expect(absent.hasCostPending, isFalse);
+    });
+
+    test('kardex con costos: costResolution con fuentes y resolves en la '
+        'entrada', () {
+      final sale = KardexEntry.fromJson({
+        ...kardexEntryJson(
+          type: 'sale',
+          direction: 'outbound',
+          quantity: '-5',
+          document: {'type': 'sale', 'id': 's-1', 'folio': 'MATRIZ-000002'},
+        ),
+        'unitCost': null,
+        'costPendingQuantity': '0',
+        'costResolution': {
+          'status': 'resolved',
+          'resolvedQuantity': '5',
+          'pendingQuantity': '0',
+          'unitCost': '11.2000',
+          'sources': [
+            {
+              'movementId': 'm-3',
+              'sequence': 3,
+              'type': 'adjustment_in',
+              'document': {
+                'type': 'adjustment',
+                'id': 'a-3',
+                'folio': 'AJ-000003',
+              },
+              'quantity': '2',
+              'unitCost': '10.0000',
+              'amount': '20.00',
+            },
+          ],
+        },
+      });
+      final resolution = sale.costResolution!;
+      expect(resolution.status, CostResolutionStatus.resolved);
+      expect(resolution.unitCost, Decimal.parse('11.2'));
+      expect(resolution.sources.single.document?.folio, 'AJ-000003');
+      expect(resolution.sources.single.amount, Decimal.parse('20'));
+      expect(sale.costPendingQuantity, Decimal.zero);
+      expect(sale.resolves, isEmpty);
+
+      final inbound = KardexEntry.fromJson({
+        ...kardexEntryJson(costs: true),
+        'costPendingQuantity': null,
+        'costResolution': null,
+        'resolves': [
+          {
+            'movementId': 'm-1',
+            'sequence': 1,
+            'type': 'sale',
+            'document': {'type': 'sale', 'id': 's-1', 'folio': 'MATRIZ-000002'},
+            'quantity': '2',
+            'unitCost': '12.0000',
+            'amount': '24.00',
+          },
+        ],
+      });
+      expect(inbound.costResolution, isNull);
+      expect(inbound.costPendingQuantity, isNull);
+      expect(inbound.resolves.single.type, MovementType.sale);
+    });
+
+    test('kardex sin costos: solo costPendingQuantity', () {
+      final entry = KardexEntry.fromJson({
+        ...kardexEntryJson(type: 'sale', direction: 'outbound'),
+        'costPendingQuantity': '3',
+      });
+      expect(entry.costPendingQuantity, Decimal.parse('3'));
+      expect(entry.costResolution, isNull);
+      expect(entry.resolves, isEmpty);
+    });
+  });
 }

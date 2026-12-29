@@ -32,6 +32,7 @@ class _StockListPageState extends ConsumerState<StockListPage> {
   bool _belowMinimum = false;
   bool _nonZero = false;
   bool _negative = false;
+  bool _costPending = false;
   int _page = 0;
   int _total = 0;
   bool _loading = false;
@@ -81,6 +82,7 @@ class _StockListPageState extends ConsumerState<StockListPage> {
             belowMinimum: _belowMinimum,
             nonZero: _nonZero,
             negative: _negative,
+            costPending: _costPending,
             page: _page + 1,
             pageSize: _pageSize,
           );
@@ -204,6 +206,16 @@ class _StockListPageState extends ConsumerState<StockListPage> {
                     _reload();
                   },
                 ),
+                FilterChip(
+                  key: const Key('stock-cost-pending'),
+                  label: const Text('Costo pendiente'),
+                  tooltip: 'Ventas sin costo que ninguna entrada ha costeado',
+                  selected: _costPending,
+                  onSelected: (value) {
+                    setState(() => _costPending = value);
+                    _reload();
+                  },
+                ),
               ],
             ),
           ),
@@ -308,6 +320,12 @@ class StockRowTile extends StatelessWidget {
                 color: colors.error,
                 fontWeight: FontWeight.bold,
               ),
+            ),
+          if (row.hasCostPending)
+            Text(
+              'Costo pendiente: ${unit.format(row.costPendingQuantity!)}',
+              key: Key('stock-cost-pending-${row.inventoryId}'),
+              style: TextStyle(color: colors.tertiary),
             ),
           Text(
             minimum == null

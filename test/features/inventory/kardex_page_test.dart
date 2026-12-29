@@ -258,4 +258,209 @@ void main() {
       expect(find.byKey(const Key('sale-status')), findsOneWidget);
     });
   });
+
+  group('costo de lo vendido sin existencia', () {
+    const sale = {'type': 'sale', 'id': 'sale-2', 'folio': 'MATRIZ-000002'};
+    Map<String, dynamic> link(
+      String movementId,
+      int sequence,
+      String type,
+      Map<String, dynamic> document,
+      String quantity,
+      String unitCost,
+      String amount,
+    ) => {
+      'movementId': movementId,
+      'sequence': sequence,
+      'type': type,
+      'document': document,
+      'quantity': quantity,
+      'unitCost': unitCost,
+      'amount': amount,
+    };
+    final adjustment3 = link(
+      'm-3',
+      3,
+      'adjustment_in',
+      {'type': 'adjustment', 'id': 'adj-3', 'folio': 'AJ-000003'},
+      '2',
+      '10.0000',
+      '20.00',
+    );
+    final adjustment4 = link(
+      'm-4',
+      4,
+      'adjustment_in',
+      {'type': 'adjustment', 'id': 'adj-4', 'folio': 'AJ-000004'},
+      '3',
+      '12.0000',
+      '36.00',
+    );
+    Map<String, dynamic> saleRow({
+      required String pending,
+      Map<String, dynamic>? resolution,
+      bool costs = false,
+    }) => {
+      ...kardexEntryJson(
+        id: 'm-1',
+        type: 'sale',
+        direction: 'outbound',
+        quantity: '-5',
+        onHandAfter: '-5',
+        document: sale,
+      ),
+      if (costs) 'unitCost': null,
+      if (costs) 'averageCostAfter': null,
+      'costPendingQuantity': pending,
+      if (costs) 'costResolution': resolution,
+    };
+
+    Future<ProviderContainer> openWith(
+      WidgetTester tester,
+      List<Map<String, dynamic>> items, {
+      Set<String> permissions = const {'inventory.read'},
+      String balancePending = '0',
+    }) async {
+      final backend = FakeInventoryBackend();
+      backend.adapter.on(
+        'GET',
+        _kardex,
+        (_) => FakeResponse(
+          200,
+          kardexPageJson(
+            items: items,
+            balance: {
+              ...stockEntryJson(onHand: '-5'),
+              'costPendingQuantity': balancePending,
+            },
+          ),
+        ),
+      );
+      final container = await pumpCobrosApp(tester, [
+        ...authOverrides(
+          FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+        ),
+        ...backend.overrides,
+      ]);
+      container.read(appRouterProvider).go('/inventory/kardex/v-1/w-1');
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    String? textOf(WidgetTester tester, Key key) =>
+        tester.widget<Text>(find.byKey(key)).data;
+
+    testWidgets('pendiente sin costos: cuánto falta en la venta y en el '
+        'saldo, sin el detalle del costo', (tester) async {
+      await openWith(tester, [saleRow(pending: '5')], balancePending: '5');
+      expect(
+        textOf(tester, const Key('kardex-cost-pending-m-1')),
+        'Costo pendiente: 5 pza',
+      );
+      expect(
+        textOf(tester, const Key('kardex-cost-pending')),
+        'Costo pendiente: 5 pza',
+      );
+      expect(find.byKey(const Key('kardex-cost-resolution-m-1')), findsNothing);
+    });
+
+    testWidgets('parcial: lo resuelto con el folio de la entrada y lo que '
+        'falta', (tester) async {
+      await openWith(
+        tester,
+        [
+          saleRow(
+            pending: '3',
+            costs: true,
+            resolution: {
+              'status': 'partial',
+              'resolvedQuantity': '2',
+              'pendingQuantity': '3',
+              'unitCost': null,
+              'sources': [adjustment3],
+            },
+          ),
+        ],
+        permissions: {'inventory.read', 'inventory.read_costs'},
+        balancePending: '3',
+      );
+      final resolution = find.byKey(const Key('kardex-cost-resolution-m-1'));
+      expect(
+        find.descendant(
+          of: resolution,
+          matching: find.text('Resuelto 2 pza · de'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: resolution, matching: find.text('AJ-000003')),
+        findsOneWidget,
+      );
+      expect(
+        textOf(tester, const Key('kardex-cost-pending-m-1')),
+        'Costo pendiente: 3 pza',
+      );
+    });
+
+    testWidgets('resuelta: costo resuelto y de qué entradas; el folio abre la '
+        'entrada', (tester) async {
+      final container = await openWith(
+        tester,
+        [
+          saleRow(
+            pending: '0',
+            costs: true,
+            resolution: {
+              'status': 'resolved',
+              'resolvedQuantity': '5',
+              'pendingQuantity': '0',
+              'unitCost': '11.2000',
+              'sources': [adjustment3, adjustment4],
+            },
+          ),
+        ],
+        permissions: {'inventory.read', 'inventory.read_costs'},
+      );
+      final resolution = find.byKey(const Key('kardex-cost-resolution-m-1'));
+      expect(
+        find.descendant(
+          of: resolution,
+          matching: find.text(r'Costo resuelto $11.2000 · de'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('kardex-cost-pending-m-1')), findsNothing);
+      expect(find.byKey(const Key('kardex-cost-pending')), findsNothing);
+      await tester.tap(find.byKey(const Key('kardex-cost-link-m-1-m-4')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(appRouterProvider).state.uri.path,
+        '/inventory/adjustments/adj-4',
+      );
+    });
+
+    testWidgets('la entrada dice qué venta costeó; sin sales.read el folio '
+        'no es enlace', (tester) async {
+      await openWith(
+        tester,
+        [
+          {
+            ...kardexEntryJson(id: 'm-3', sequence: 3, costs: true),
+            'costPendingQuantity': null,
+            'costResolution': null,
+            'resolves': [link('m-1', 1, 'sale', sale, '2', '12.0000', '24.00')],
+          },
+        ],
+        permissions: {'inventory.read', 'inventory.read_costs'},
+      );
+      final row = find.byKey(const Key('kardex-resolves-m-3-m-1'));
+      for (final text in ['Costeó', 'MATRIZ-000002', r'(2 pza a $12.0000)']) {
+        expect(
+          find.descendant(of: row, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      expect(find.byKey(const Key('kardex-cost-link-m-3-m-1')), findsNothing);
+    });
+  });
 }

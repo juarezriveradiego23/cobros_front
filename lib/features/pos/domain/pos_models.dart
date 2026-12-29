@@ -190,8 +190,35 @@ class TaxDetail {
   final Decimal taxAmount;
 }
 
+/// Costo de una partida vendida: `costed` salió con costo; `resolved` salió
+/// sin costo y las entradas lo costearon; `partial` y `pending` aún no;
+/// `cancelled` salió sin costo y la venta se canceló (ya no está pendiente).
+enum LineCostStatus {
+  costed('costed'),
+  resolved('resolved'),
+  partial('partial'),
+  pending('pending'),
+  cancelled('cancelled');
+
+  const LineCostStatus(this.apiValue);
+
+  final String apiValue;
+
+  /// `null` si falta (sin `inventory.read_costs`) o es desconocido.
+  static LineCostStatus? fromApiOrNull(Object? value) {
+    for (final s in values) {
+      if (s.apiValue == value) return s;
+    }
+    return null;
+  }
+
+  /// Sin costo todavía (se muestra como pendiente, nunca como 0).
+  bool get isPending => this == partial || this == pending;
+}
+
 /// Partida de la cotización y del detalle de venta. [onHand] solo viene en
-/// la cotización; [unitCost] solo en el detalle con `inventory.read_costs`.
+/// la cotización; [unitCost] y [costStatus] solo en el detalle con
+/// `inventory.read_costs`.
 class QuoteLine {
   const QuoteLine({
     required this.line,
@@ -213,6 +240,7 @@ class QuoteLine {
     this.lineDiscount,
     this.onHand,
     this.unitCost,
+    this.costStatus,
   });
 
   factory QuoteLine.fromJson(Map<String, dynamic> json) => QuoteLine(
@@ -235,6 +263,7 @@ class QuoteLine {
     onHand: decimalOrNull(json['onHand']),
     stockWarning: json['stockWarning'] as bool,
     unitCost: decimalOrNull(json['unitCost']),
+    costStatus: LineCostStatus.fromApiOrNull(json['costStatus']),
   );
 
   final int line;
@@ -257,7 +286,10 @@ class QuoteLine {
 
   /// Cotización: `quantity > onHand`. Detalle: la existencia quedó negativa.
   final bool stockWarning;
+
+  /// Costo efectivo: el de la salida o el resuelto; `null` si falta costear.
   final Decimal? unitCost;
+  final LineCostStatus? costStatus;
 }
 
 /// `POST /pos/quote` y el `quote` del 409 `total_mismatch`.

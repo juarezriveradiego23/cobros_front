@@ -54,7 +54,8 @@ enum PaymentStatus {
   voided('voided', 'Anulado'),
   cancelled('cancelled', 'Cancelada'),
   refunded('refunded', 'Devuelto'),
-  refundPending('refund_pending', 'Devolución pendiente');
+  refundPending('refund_pending', 'Devolución pendiente'),
+  refundRejected('refund_rejected', 'Devolución no procede');
 
   const PaymentStatus(this.apiValue, this.label);
 
@@ -154,16 +155,161 @@ class SaleFlags {
   const SaleFlags({
     required this.hasRejectedPayment,
     required this.hasPendingTransfer,
+    this.hasPendingRefund = false,
   });
 
   factory SaleFlags.fromJson(Map<String, dynamic> json) => SaleFlags(
     hasRejectedPayment: json['hasRejectedPayment'] as bool,
     hasPendingTransfer: json['hasPendingTransfer'] as bool,
+    hasPendingRefund: json['hasPendingRefund'] as bool? ?? false,
   );
 
   final bool hasRejectedPayment;
   final bool hasPendingTransfer;
+
+  /// Algún pago espera su reembolso.
+  final bool hasPendingRefund;
 }
+
+/// Estado de un reembolso.
+enum RefundStatus {
+  pending('pending', 'Pendiente'),
+  completed('completed', 'Completado'),
+  rejected('rejected', 'No procede');
+
+  const RefundStatus(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static RefundStatus fromApi(String value) =>
+      values.firstWhere((s) => s.apiValue == value);
+}
+
+/// Cómo se devolvió un reembolso.
+enum RefundMethod {
+  transfer('transfer', 'Transferencia'),
+  cash('cash', 'Efectivo');
+
+  const RefundMethod(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static RefundMethod? fromApiOrNull(Object? value) =>
+      value == null ? null : values.firstWhere((m) => m.apiValue == value);
+}
+
+/// Reembolso de una venta cancelada (detalle de la venta).
+class SaleRefund {
+  const SaleRefund({
+    required this.id,
+    required this.paymentId,
+    required this.paymentLine,
+    required this.method,
+    required this.amount,
+    required this.status,
+    this.completionMethod,
+    this.completionReference,
+    this.completedAt,
+    this.rejectedAt,
+    this.rejectionReason,
+  });
+
+  factory SaleRefund.fromJson(Map<String, dynamic> json) => SaleRefund(
+    id: json['id'] as String,
+    paymentId: json['paymentId'] as String,
+    paymentLine: json['paymentLine'] as int,
+    method: PaymentMethod.fromApi(json['method'] as String),
+    amount: moneyFromJson(json['amount']),
+    status: RefundStatus.fromApi(json['status'] as String),
+    completionMethod: RefundMethod.fromApiOrNull(json['completionMethod']),
+    completionReference: json['completionReference'] as String?,
+    completedAt: _dateOrNull(json['completedAt']),
+    rejectedAt: _dateOrNull(json['rejectedAt']),
+    rejectionReason: json['rejectionReason'] as String?,
+  );
+
+  final String id;
+  final String paymentId;
+  final int paymentLine;
+
+  /// Forma del pago original.
+  final PaymentMethod method;
+  final Decimal amount;
+  final RefundStatus status;
+
+  /// `null` en el efectivo de la cancelación y mientras está pendiente.
+  final RefundMethod? completionMethod;
+
+  /// Completa; la app la muestra enmascarada.
+  final String? completionReference;
+  final DateTime? completedAt;
+  final DateTime? rejectedAt;
+  final String? rejectionReason;
+}
+
+/// Renglón de `GET /refunds` y respuesta de completar o rechazar.
+class RefundRow extends SaleRefund {
+  const RefundRow({
+    required super.id,
+    required super.paymentId,
+    required super.paymentLine,
+    required super.method,
+    required super.amount,
+    required super.status,
+    super.completionMethod,
+    super.completionReference,
+    super.completedAt,
+    super.rejectedAt,
+    super.rejectionReason,
+    required this.saleId,
+    required this.folio,
+    required this.reason,
+    required this.createdAt,
+    required this.cashRegisterName,
+    this.paymentReference,
+    this.completionNotes,
+  });
+
+  factory RefundRow.fromJson(Map<String, dynamic> json) {
+    final r = SaleRefund.fromJson(json);
+    return RefundRow(
+      id: r.id,
+      paymentId: r.paymentId,
+      paymentLine: r.paymentLine,
+      method: r.method,
+      amount: r.amount,
+      status: r.status,
+      completionMethod: r.completionMethod,
+      completionReference: r.completionReference,
+      completedAt: r.completedAt,
+      rejectedAt: r.rejectedAt,
+      rejectionReason: r.rejectionReason,
+      saleId: json['saleId'] as String,
+      folio: json['folio'] as String,
+      reason: json['reason'] as String,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      cashRegisterName: _map(json['cashRegister'])['name'] as String,
+      paymentReference: json['paymentReference'] as String?,
+      completionNotes: json['completionNotes'] as String?,
+    );
+  }
+
+  final String saleId;
+  final String folio;
+
+  /// Motivo de la cancelación.
+  final String reason;
+
+  /// Fecha de la cancelación.
+  final DateTime createdAt;
+  final String cashRegisterName;
+  final String? paymentReference;
+  final String? completionNotes;
+}
+
+typedef RefundPage = InventoryPage<RefundRow>;
 
 /// Datos vigentes del ticket en el detalle de venta y en el corte.
 class TicketInfo {
@@ -262,6 +408,7 @@ class SaleDetail {
     required this.balanceDue,
     required this.flags,
     required this.ticket,
+    this.refunds = const [],
     this.clientCreatedAt,
     this.deviceId,
     this.globalDiscount,
@@ -304,6 +451,10 @@ class SaleDetail {
         for (final p in json['payments'] as List<dynamic>)
           SalePayment.fromJson(_map(p)),
       ],
+      refunds: [
+        for (final r in json['refunds'] as List<dynamic>? ?? const [])
+          SaleRefund.fromJson(_map(r)),
+      ],
       balanceDue: moneyFromJson(json['balanceDue']),
       flags: SaleFlags.fromJson(_map(json['flags'])),
       discountAuthorization: json['discountAuthorization'] == null
@@ -341,6 +492,9 @@ class SaleDetail {
   final Decimal changeAmount;
   final List<TaxDetail> taxDetails;
   final List<SalePayment> payments;
+
+  /// Reembolsos de la cancelación, por pago.
+  final List<SaleRefund> refunds;
 
   /// Σ de los pagos rechazados.
   final Decimal balanceDue;

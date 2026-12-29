@@ -179,4 +179,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(_lastQuery(backend).containsKey('negative'), isFalse);
   });
+
+  testWidgets('"Costo pendiente" manda costPending=true y la fila dice cuánto '
+      'falta costear; con 0 no hay etiqueta', (tester) async {
+    final backend = await _pump(tester);
+    expect(find.textContaining('Costo pendiente:'), findsNothing);
+    backend.adapter.on(
+      'GET',
+      stockPath,
+      (_) => FakeResponse(
+        200,
+        pageJson([
+          {
+            ...stockRowJson(inventoryId: 'i-3', onHand: '-2'),
+            'costPendingQuantity': '2',
+          },
+          {...stockRowJson(inventoryId: 'i-4'), 'costPendingQuantity': '0'},
+        ]),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('stock-cost-pending')));
+    await tester.pumpAndSettle();
+    expect(_lastQuery(backend), {
+      'costPending': 'true',
+      'page': '1',
+      'pageSize': '20',
+    });
+    expect(
+      tester.widget<Text>(find.byKey(const Key('stock-cost-pending-i-3'))).data,
+      'Costo pendiente: 2 pza',
+    );
+    expect(find.byKey(const Key('stock-cost-pending-i-4')), findsNothing);
+    await tester.tap(find.byKey(const Key('stock-cost-pending')));
+    await tester.pumpAndSettle();
+    expect(_lastQuery(backend).containsKey('costPending'), isFalse);
+  });
 }

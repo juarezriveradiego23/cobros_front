@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:cobros_front/features/catalog/domain/money.dart';
+import 'package:cobros_front/features/inventory/domain/quantity.dart';
 import 'package:cobros_front/features/inventory/presentation/adjustments_list_page.dart';
+import 'package:cobros_front/features/pos/domain/pos_models.dart';
 import 'package:cobros_front/features/sales/domain/sale_models.dart';
 import 'package:cobros_front/features/sales/domain/sales_failure.dart';
 import 'package:cobros_front/features/sales/domain/ticket_content.dart';
@@ -127,10 +129,29 @@ class _DetailView extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(saleLineLabel(l)),
-            subtitle: Text(
-              '${l.sku} · ${formatMxn(l.unitPrice)} c/u'
-              '${l.lineDiscount == null ? '' : ' · Descuento ${formatMxn(l.lineDiscount!.amount)}'}'
-              '${l.stockWarning ? ' · Existencia negativa' : ''}',
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${l.sku} · ${formatMxn(l.unitPrice)} c/u'
+                  '${l.lineDiscount == null ? '' : ' · Descuento ${formatMxn(l.lineDiscount!.amount)}'}'
+                  '${l.stockWarning ? ' · Existencia negativa' : ''}',
+                ),
+                // Solo con inventory.read_costs (la API manda costStatus).
+                if (l.costStatus case final status?)
+                  Text(
+                    status == LineCostStatus.cancelled
+                        ? 'Sin costo (venta cancelada)'
+                        : status.isPending || l.unitCost == null
+                        ? 'Costo pendiente'
+                        : 'Costo ${formatUnitCost(l.unitCost!)}'
+                              '${status == LineCostStatus.resolved ? ' (resuelto)' : ''}',
+                    key: Key('sale-line-cost-${l.line}'),
+                    style: status.isPending
+                        ? TextStyle(color: colors.tertiary)
+                        : null,
+                  ),
+              ],
             ),
             trailing: Text(formatMxn(l.totalAmount)),
           ),
@@ -157,6 +178,28 @@ class _DetailView extends StatelessWidget {
             ),
             trailing: Text(p.status.label),
           ),
+        if (sale.refunds.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Reembolsos', style: theme.textTheme.titleSmall),
+          for (final r in sale.refunds)
+            ListTile(
+              key: Key('sale-refund-${r.paymentLine}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                '${r.method.label} ${formatMxn(r.amount)}'
+                '${r.completionMethod == null ? '' : ' · devuelto por ${r.completionMethod!.label.toLowerCase()}'}',
+              ),
+              subtitle: r.rejectionReason == null
+                  ? null
+                  : Text('No procede: ${r.rejectionReason}'),
+              trailing: Text(
+                refundStatusText(r),
+                style: r.status == RefundStatus.pending
+                    ? TextStyle(color: colors.tertiary)
+                    : null,
+              ),
+            ),
+        ],
         if (sale.changeAmount > Decimal.zero)
           amountRow('Cambio', formatMxn(sale.changeAmount)),
         if (sale.balanceDue > Decimal.zero)
