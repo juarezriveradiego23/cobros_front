@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cobros_front/features/cash/presentation/open_session_form.dart';
 import 'package:cobros_front/features/pos/data/pos_cart_store.dart';
 import 'package:cobros_front/features/pos/domain/cart.dart';
 import 'package:cobros_front/features/pos/domain/pos_models.dart';
@@ -256,6 +257,58 @@ void main() {
     await tester.pump();
     expect(tester.widget<TextField>(_search).focusNode?.hasFocus, isTrue);
   });
+
+  for (final size in const [Size(1280, 800), Size(400, 800)]) {
+    testWidgets('con el aviso "Caja abierta" visible, "Cobrar (F9)" no queda '
+        'tapado y abre el cobro (${size.width.toInt()} px)', (tester) async {
+      await pumpCommerceApp(
+        tester,
+        backend: backend,
+        location: '/pos',
+        store: MemoryPosCartStore()
+          ..row = (
+            cartJson: jsonEncode(_cartOf(posVariantJson()).toJson()),
+            pendingKey: null,
+            pendingBody: null,
+          ),
+      );
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final charge = find.byKey(const Key('pos-charge'));
+      ScaffoldMessenger.of(tester.element(charge))
+          .showSnackBar(cashOpenedSnackBar());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // El aviso dentro del Scaffold del POS.
+      final posScaffold = find
+          .ancestor(of: charge, matching: find.byType(Scaffold))
+          .first;
+      final snackText = find.descendant(
+        of: posScaffold,
+        matching: find.text('Caja abierta'),
+      );
+      final snack = find
+          .ancestor(of: snackText, matching: find.byType(Material))
+          .first;
+      expect(snack, findsOneWidget);
+      final snackRect = tester.getRect(snack);
+      final chargeRect = tester.getRect(charge);
+      expect(snackRect.overlaps(chargeRect), isFalse);
+      expect(snackRect.bottom, lessThanOrEqualTo(chargeRect.top));
+
+      final hit = tester.hitTestOnBinding(chargeRect.center);
+      final button = tester.renderObject(charge);
+      expect(hit.path.any((entry) => entry.target == button), isTrue);
+
+      await tester.tapAt(chargeRect.center);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const Key('checkout-total')), findsOneWidget);
+      expect(snackText, findsOneWidget);
+    });
+  }
 
   group('cobro pendiente', () {
     MemoryPosCartStore pendingStore() => MemoryPosCartStore()

@@ -7,6 +7,7 @@ import 'package:cobros_front/features/cash/domain/cash_models.dart';
 import 'package:cobros_front/features/cash/presentation/cash_providers.dart';
 import 'package:cobros_front/features/catalog/domain/money.dart';
 import 'package:cobros_front/features/inventory/presentation/widgets/confirm_operation_dialog.dart';
+import 'package:cobros_front/features/pos/presentation/pos_page.dart';
 import 'package:cobros_front/features/sales/domain/sales_failure.dart';
 
 /// Errores que se muestran junto al selector de caja.
@@ -16,6 +17,14 @@ const Set<String> _registerErrorCodes = {
   'cash_register_inactive',
   'cash_register_not_found',
 };
+
+/// Aviso al abrir la caja: flotante y por encima de la barra de acciones del
+/// POS, para que "Cobrar (F9)" siga visible y se pueda tocar mientras dura.
+SnackBar cashOpenedSnackBar() => const SnackBar(
+  content: Text('Caja abierta'),
+  behavior: SnackBarBehavior.floating,
+  margin: EdgeInsets.fromLTRB(16, 0, 16, posActionBarClearance),
+);
 
 /// Abrir caja: cajas activas libres y fondo inicial (admite 0). Al abrir, o
 /// si la API dice que ya hay una sesión (R4), refresca
@@ -60,7 +69,7 @@ class _OpenSessionFormState extends ConsumerState<OpenSessionForm> {
     if (!mounted) return;
     switch (outcome) {
       case OperationSucceeded():
-        messenger.showSnackBar(const SnackBar(content: Text('Caja abierta')));
+        messenger.showSnackBar(cashOpenedSnackBar());
         ref.invalidate(currentCashSessionProvider);
       case OperationFailed(:final failure):
         if (cashSessionGoneCodes.contains(failure.code)) {

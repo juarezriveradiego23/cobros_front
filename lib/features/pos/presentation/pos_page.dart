@@ -21,6 +21,11 @@ import 'package:cobros_front/features/sales/domain/sales_failure.dart';
 /// Ancho desde el que la búsqueda y el carrito van lado a lado.
 const double posWideBreakpoint = 840;
 
+/// Alto libre sobre el borde inferior para que un aviso flotante no tape la
+/// barra de "Cobrar (F9)": 56 px en la vista ancha (botón de 40 + 16 de
+/// relleno) y ~64 px en la angosta (12 + 40 + 12).
+const double posActionBarClearance = 96;
+
 /// Punto de venta (`/pos`, design §16.6): búsqueda, carrito con totales en
 /// vivo y "Cobrar". Sin sesión de caja se oculta la búsqueda (R3); con un
 /// cobro pendiente, el banner y el carrito en solo lectura. F2 enfoca la
