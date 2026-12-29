@@ -98,6 +98,10 @@ class SalesFailure extends InventoryFailure {
     'sale_already_cancelled': 'La venta ya está cancelada.',
     'payment_not_found': 'El pago no existe.',
     'invalid_payment_state': 'El pago ya no está pendiente de verificación.',
+    'refund_not_found': 'El reembolso no existe.',
+    'invalid_refund_state':
+        'El reembolso ya no está pendiente; se completó o se marcó como no '
+        'procede.',
     // Cajas y sesiones.
     'cash_register_not_found': 'La caja no existe.',
     'cash_register_code_taken': 'Ya existe una caja con ese código.',

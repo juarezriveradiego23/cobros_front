@@ -33,6 +33,7 @@ import 'package:cobros_front/features/pos/presentation/pos_page.dart';
 import 'package:cobros_front/features/pos/presentation/sale_completed_page.dart';
 import 'package:cobros_front/features/sales/domain/sale_models.dart';
 import 'package:cobros_front/features/sales/presentation/pending_transfers_page.dart';
+import 'package:cobros_front/features/sales/presentation/refunds_page.dart';
 import 'package:cobros_front/features/sales/presentation/sale_detail_page.dart';
 import 'package:cobros_front/features/sales/presentation/sales_list_page.dart';
 import 'package:cobros_front/features/sales/presentation/ticket_settings_page.dart';
@@ -216,6 +217,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PendingTransfersPage(),
       ),
       GoRoute(
+        path: '/refunds',
+        builder: (context, state) => const RefundsPage(),
+      ),
+      GoRoute(
         path: '/settings/ticket',
         builder: (context, state) => const TicketSettingsPage(),
       ),
@@ -264,6 +269,7 @@ const Map<String, String> _commercePages = {
   '/cash/registers': 'cash_registers.manage',
   '/sales': 'sales.read',
   '/payments/pending': 'payments.verify',
+  '/refunds': 'payments.refund',
   '/settings/ticket': 'ticket_settings.manage',
 };
 

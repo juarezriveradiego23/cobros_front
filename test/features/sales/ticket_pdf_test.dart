@@ -73,6 +73,49 @@ void main() {
     expect(text, contains('Este ticket no es un comprobante fiscal'));
   });
 
+  test('una venta cancelada lleva un renglón por reembolso con su estado; '
+      'la vigente no', () async {
+    final cancelled = SaleDetail.fromJson(
+      saleDetailJson(
+        status: 'cancelled',
+        refunds: [
+          saleRefundJson(
+            id: 'r-cash',
+            paymentLine: 1,
+            method: 'cash',
+            amount: '52.40',
+            status: 'completed',
+          ),
+          saleRefundJson(
+            status: 'completed',
+            completionMethod: 'transfer',
+            completionReference: 'RASTREO 12345678',
+          ),
+          saleRefundJson(id: 'r-3', paymentLine: 3),
+          saleRefundJson(
+            id: 'r-4',
+            paymentLine: 4,
+            status: 'rejected',
+            rejectionReason: 'Cambio de producto',
+          ),
+        ],
+      ),
+    );
+    final text = buildTicketContent(cancelled).plainText;
+    expect(text, contains(r'Reembolso efectivo  $52.40'));
+    expect(text, contains(r'Reembolso transferencia  $60.00'));
+    expect(text, contains('  Completado (•••5678)'));
+    expect(text, contains('  Pendiente'));
+    expect(text, contains('  No procede'));
+    expect(text, isNot(contains('RASTREO')));
+    final pdf = await _pdfTextOf(cancelled);
+    expect(pdf, contains('Reembolso transferencia'));
+    final open = SaleDetail.fromJson(
+      saleDetailJson(refunds: [saleRefundJson()]),
+    );
+    expect(buildTicketContent(open).plainText, isNot(contains('Reembolso')));
+  });
+
   test('sin dirección, teléfono ni pie solo omite esos renglones', () async {
     final text = await _pdfTextOf(
       _sale(ticket: ticketBlockJson(footer: null, address: null, phone: null)),

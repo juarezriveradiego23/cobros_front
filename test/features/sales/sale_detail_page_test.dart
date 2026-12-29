@@ -337,6 +337,51 @@ void main() {
     expect(cost(3), r'Costo $4.5000');
   });
 
+  testWidgets('la venta cancelada muestra sus reembolsos con el estado y la '
+      'referencia enmascarada', (tester) async {
+    await _open(
+      tester,
+      detail: saleDetailJson(
+        status: 'cancelled',
+        refunds: [
+          saleRefundJson(
+            id: 'r-cash',
+            paymentLine: 1,
+            method: 'cash',
+            amount: '52.40',
+            status: 'completed',
+          ),
+          saleRefundJson(
+            status: 'completed',
+            completionMethod: 'transfer',
+            completionReference: 'RASTREO 12345678',
+          ),
+          saleRefundJson(
+            id: 'r-3',
+            paymentLine: 3,
+            status: 'rejected',
+            rejectionReason: 'Cambio de producto',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Reembolsos'), findsOneWidget);
+    Finder inRefund(int line, String text) => find.descendant(
+      of: find.byKey(Key('sale-refund-$line')),
+      matching: find.text(text),
+    );
+    expect(inRefund(1, r'Efectivo $52.40'), findsOneWidget);
+    expect(inRefund(1, 'Completado'), findsOneWidget);
+    expect(
+      inRefund(2, r'Transferencia $60.00 · devuelto por transferencia'),
+      findsOneWidget,
+    );
+    expect(inRefund(2, 'Completado (•••5678)'), findsOneWidget);
+    expect(inRefund(3, 'No procede'), findsOneWidget);
+    expect(inRefund(3, 'No procede: Cambio de producto'), findsOneWidget);
+    expect(find.textContaining('RASTREO'), findsNothing);
+  });
+
   testWidgets('tras cancelar, Compartir entrega un PDF con "CANCELADA" y el '
       'motivo (antes, sin ella)', (tester) async {
     final exporter = FakeDocumentExporter();

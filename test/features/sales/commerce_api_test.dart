@@ -8,6 +8,7 @@ import 'package:cobros_front/features/pos/data/pos_api.dart';
 import 'package:cobros_front/features/pos/domain/cart.dart';
 import 'package:cobros_front/features/pos/domain/payment_rules.dart';
 import 'package:cobros_front/features/sales/data/payments_api.dart';
+import 'package:cobros_front/features/sales/data/refunds_api.dart';
 import 'package:cobros_front/features/sales/data/sales_api.dart';
 import 'package:cobros_front/features/sales/data/ticket_settings_api.dart';
 import 'package:cobros_front/features/sales/domain/sale_models.dart';
@@ -235,6 +236,90 @@ void main() {
           .last('PUT', '${TicketSettingsApi.path}/branches/b-1')
           .data,
       {'phone': null},
+    );
+  });
+
+  test('reembolsos: listar por estado, completar y rechazar; refund_rejected '
+      'y refunds[] en el detalle', () async {
+    backend.adapter
+      ..on(
+        'GET',
+        RefundsApi.path,
+        (_) => FakeResponse(200, pageJson([refundRowJson()])),
+      )
+      ..on(
+        'POST',
+        refundCompletePath('r-1'),
+        (_) => FakeResponse(
+          200,
+          refundRowJson(status: 'completed', completionMethod: 'cash'),
+        ),
+      )
+      ..on(
+        'POST',
+        refundRejectPath('r-1'),
+        (_) => FakeResponse(
+          200,
+          refundRowJson(status: 'rejected', rejectionReason: 'No'),
+        ),
+      );
+    final api = RefundsApi(backend.dio);
+    final page = await api.list(status: RefundStatus.completed);
+    expect(backend.adapter.last('GET', RefundsApi.path).uri.queryParameters, {
+      'status': 'completed',
+      'page': '1',
+      'pageSize': '20',
+    });
+    final row = page.items.single;
+    expect(row.status, RefundStatus.pending);
+    expect(row.method, PaymentMethod.transfer);
+    expect(row.amount, Decimal.parse('60'));
+    expect(row.paymentReference, 'SPEI 0042');
+    expect(row.cashRegisterName, 'Caja 1');
+    final completed = await api.complete(
+      'r-1',
+      method: RefundMethod.cash,
+      reference: '  ',
+      notes: ' Recibo 12 ',
+      idempotencyKey: 'key-1',
+    );
+    expect(completed.completionMethod, RefundMethod.cash);
+    final complete = backend.adapter.last('POST', refundCompletePath('r-1'));
+    expect(complete.data, {'method': 'cash', 'notes': 'Recibo 12'});
+    expect(complete.headers['Idempotency-Key'], 'key-1');
+    final rejected = await api.reject(
+      'r-1',
+      reason: ' No ',
+      idempotencyKey: 'key-2',
+    );
+    expect(rejected.status, RefundStatus.rejected);
+    expect(backend.adapter.last('POST', refundRejectPath('r-1')).data, {
+      'reason': 'No',
+    });
+
+    final detail = SaleDetail.fromJson(
+      saleDetailJson(
+        status: 'cancelled',
+        payments: [
+          salePaymentJson(
+            id: 'p-3',
+            method: 'transfer',
+            amount: '60.00',
+            status: 'refund_rejected',
+          ),
+        ],
+        refunds: [saleRefundJson(status: 'rejected', rejectionReason: 'No')],
+      ),
+    );
+    expect(detail.payments.single.status, PaymentStatus.refundRejected);
+    expect(detail.payments.single.status.label, 'Devolución no procede');
+    expect(detail.refunds.single.rejectionReason, 'No');
+    expect(detail.flags.hasPendingRefund, isFalse);
+    expect(
+      SaleDetail.fromJson(saleDetailJson(refunds: [saleRefundJson()]))
+          .flags
+          .hasPendingRefund,
+      isTrue,
     );
   });
 

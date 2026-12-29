@@ -8,6 +8,7 @@ import 'package:cobros_front/features/inventory/presentation/inventory_providers
 import 'package:cobros_front/features/pos/data/pos_api.dart';
 import 'package:cobros_front/features/pos/presentation/pos_providers.dart';
 import 'package:cobros_front/features/sales/data/payments_api.dart';
+import 'package:cobros_front/features/sales/data/refunds_api.dart';
 import 'package:cobros_front/features/sales/data/sales_api.dart';
 import 'package:cobros_front/features/sales/data/ticket_settings_api.dart';
 import 'package:cobros_front/features/sales/presentation/sales_providers.dart';
@@ -27,6 +28,67 @@ const String saleDate = '2026-12-27T20:05:00.000Z';
 
 String salePath(String id) => '${SalesApi.path}/$id';
 String saleCancelPath(String id) => '${SalesApi.path}/$id/cancel';
+String refundCompletePath(String id) => '${RefundsApi.path}/$id/complete';
+String refundRejectPath(String id) => '${RefundsApi.path}/$id/reject';
+
+/// Reembolso del detalle de la venta (`refunds[]`).
+Map<String, dynamic> saleRefundJson({
+  String id = 'r-1',
+  String paymentId = 'p-3',
+  int paymentLine = 2,
+  String method = 'transfer',
+  String amount = '60.00',
+  String status = 'pending',
+  String? completionMethod,
+  String? completionReference,
+  String? rejectionReason,
+}) => {
+  'id': id,
+  'paymentId': paymentId,
+  'paymentLine': paymentLine,
+  'method': method,
+  'amount': amount,
+  'status': status,
+  'completionMethod': completionMethod,
+  'completionReference': completionReference,
+  'completedAt': status == 'completed' ? saleDate : null,
+  'rejectedAt': status == 'rejected' ? saleDate : null,
+  'rejectionReason': rejectionReason,
+};
+
+/// Renglón de `GET /refunds` y respuesta de completar o rechazar.
+Map<String, dynamic> refundRowJson({
+  String id = 'r-1',
+  String saleId = 'sale-2',
+  String folio = 'MATRIZ-000124',
+  String status = 'pending',
+  String method = 'transfer',
+  String amount = '60.00',
+  String? completionMethod,
+  String? completionReference,
+  String? rejectionReason,
+}) => {
+  ...saleRefundJson(
+    id: id,
+    method: method,
+    amount: amount,
+    status: status,
+    completionMethod: completionMethod,
+    completionReference: completionReference,
+    rejectionReason: rejectionReason,
+  ),
+  'saleId': saleId,
+  'folio': folio,
+  'reason': 'El cliente devolvió el producto',
+  'createdAt': saleDate,
+  'createdBy': {'id': 'u-gerente', 'username': 'gerente'},
+  'branch': {'id': 'b-1', 'name': 'Matriz'},
+  'cashRegister': {'id': 'cr-1', 'name': 'Caja 1'},
+  'paymentReference': 'SPEI 0042',
+  'completionNotes': null,
+  'completedBy': null,
+  'rejectedBy': null,
+};
 
 Map<String, dynamic> salePaymentJson({
   String id = 'p-1',
@@ -95,6 +157,7 @@ Map<String, dynamic> saleDetailJson({
   String changeAmount = '47.60',
   String? cancelReason = 'El cliente devolvió el producto',
   Map<String, dynamic>? ticket,
+  List<Map<String, dynamic>> refunds = const [],
 }) {
   final cancelled = status == 'cancelled';
   return {
@@ -121,8 +184,13 @@ Map<String, dynamic> saleDetailJson({
     'changeAmount': changeAmount,
     'taxDetails': caseATaxDetailsJson(),
     'payments': payments ?? caseAPaymentsJson(),
+    'refunds': refunds,
     'balanceDue': '0.00',
-    'flags': {'hasRejectedPayment': false, 'hasPendingTransfer': false},
+    'flags': {
+      'hasRejectedPayment': false,
+      'hasPendingTransfer': false,
+      'hasPendingRefund': refunds.any((r) => r['status'] == 'pending'),
+    },
     'discountAuthorization': {
       'authorizedBy': {'id': 'u-gerente', 'username': 'gerente'},
       'maxDiscountPercent': '20.83',
@@ -257,6 +325,7 @@ class FakeSalesBackend {
     posApiProvider.overrideWithValue(PosApi(dio)),
     salesApiProvider.overrideWithValue(SalesApi(dio)),
     paymentsApiProvider.overrideWithValue(PaymentsApi(dio)),
+    refundsApiProvider.overrideWithValue(RefundsApi(dio)),
     ticketSettingsApiProvider.overrideWithValue(TicketSettingsApi(dio)),
     cashApiProvider.overrideWithValue(CashApi(dio)),
     operationKeyGeneratorProvider.overrideWithValue(nextKey),

@@ -140,6 +140,18 @@ String _paymentLabel(SalePayment p) {
   return parts.join(' ');
 }
 
+/// Estado de un reembolso: `Pendiente`, `Completado (•••1234)` o
+/// `No procede`.
+String refundStatusText(SaleRefund refund) {
+  final reference = refund.completionReference;
+  if (refund.status == RefundStatus.completed &&
+      reference != null &&
+      reference.isNotEmpty) {
+    return '${refund.status.label} (${maskReference(reference)})';
+  }
+  return refund.status.label;
+}
+
 /// Encabezado con los datos vigentes del ticket.
 List<TicketRow> ticketHeaderRows(TicketInfo ticket) => [
   TicketRow(ticket.tradeName, bold: true, size: 10, align: TicketAlign.center),
@@ -206,6 +218,14 @@ TicketContent buildTicketContent(SaleDetail sale) {
     ],
     if (sale.balanceDue > Decimal.zero)
       TicketRow('Saldo pendiente', trailing: formatMxn(sale.balanceDue)),
+    if (sale.isCancelled)
+      for (final refund in sale.refunds) ...[
+        TicketRow(
+          'Reembolso ${refund.method.label.toLowerCase()}',
+          trailing: formatMxn(refund.amount),
+        ),
+        TicketRow('  ${refundStatusText(refund)}'),
+      ],
     TicketRow.divider,
     if (sale.ticket.footer case final footer?)
       for (final line in footer.split('\n'))

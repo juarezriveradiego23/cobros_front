@@ -176,6 +176,28 @@ class _DetailView extends StatelessWidget {
             ),
             trailing: Text(p.status.label),
           ),
+        if (sale.refunds.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Reembolsos', style: theme.textTheme.titleSmall),
+          for (final r in sale.refunds)
+            ListTile(
+              key: Key('sale-refund-${r.paymentLine}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                '${r.method.label} ${formatMxn(r.amount)}'
+                '${r.completionMethod == null ? '' : ' · devuelto por ${r.completionMethod!.label.toLowerCase()}'}',
+              ),
+              subtitle: r.rejectionReason == null
+                  ? null
+                  : Text('No procede: ${r.rejectionReason}'),
+              trailing: Text(
+                refundStatusText(r),
+                style: r.status == RefundStatus.pending
+                    ? TextStyle(color: colors.tertiary)
+                    : null,
+              ),
+            ),
+        ],
         if (sale.changeAmount > Decimal.zero)
           amountRow('Cambio', formatMxn(sale.changeAmount)),
         if (sale.balanceDue > Decimal.zero)

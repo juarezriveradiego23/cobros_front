@@ -540,6 +540,7 @@ void main() {
       '/sales': 'sales.read',
       '/sales/sale-1': 'sales.read',
       '/payments/pending': 'payments.verify',
+      '/refunds': 'payments.refund',
       '/settings/ticket': 'ticket_settings.manage',
     };
 
@@ -582,6 +583,7 @@ void main() {
       'Caja': 'cash.open',
       'Ventas': 'sales.read',
       'Transferencias por verificar': 'payments.verify',
+      'Reembolsos': 'payments.refund',
       'Cortes': 'reports.cash',
       'Cajas': 'cash_registers.manage',
       'Datos del ticket': 'ticket_settings.manage',
