@@ -121,6 +121,7 @@ class _OpenSessionFormState extends ConsumerState<OpenSessionForm> {
                 items: [
                   for (final r in free)
                     DropdownMenuItem(
+                      key: Key('open-register-${r.code}'),
                       value: r.id,
                       child: Text('${r.name} · ${r.branch.name}'),
                     ),
