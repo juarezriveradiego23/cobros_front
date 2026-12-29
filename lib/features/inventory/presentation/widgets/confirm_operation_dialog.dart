@@ -34,7 +34,8 @@ class OperationCancelled<T> extends OperationOutcome<T> {
 /// una clave de idempotencia tomada al abrir el diálogo. "Reintentar" (tras un
 /// error de red, del servidor o `concurrent_update`) repite con la misma
 /// clave; abrirlo otra vez genera otra. Un error de negocio cierra con
-/// [OperationFailed].
+/// [OperationFailed]. [failureFrom] convierte el error (por defecto
+/// [InventoryFailure.from]; la caja pasa `SalesFailure.from`).
 class ConfirmOperationDialog<T> extends ConsumerStatefulWidget {
   const ConfirmOperationDialog({
     super.key,
@@ -42,12 +43,14 @@ class ConfirmOperationDialog<T> extends ConsumerStatefulWidget {
     required this.summary,
     required this.confirmLabel,
     required this.run,
+    this.failureFrom = InventoryFailure.from,
   });
 
   final String title;
   final Widget summary;
   final String confirmLabel;
   final Future<T> Function(String idempotencyKey) run;
+  final InventoryFailure Function(Object error) failureFrom;
 
   /// Abre el diálogo; cerrar sin elegir cuenta como cancelado.
   static Future<OperationOutcome<T>> show<T>(
@@ -56,6 +59,7 @@ class ConfirmOperationDialog<T> extends ConsumerStatefulWidget {
     required Widget summary,
     required String confirmLabel,
     required Future<T> Function(String idempotencyKey) run,
+    InventoryFailure Function(Object error) failureFrom = InventoryFailure.from,
   }) async {
     final outcome = await showDialog<OperationOutcome<T>>(
       context: context,
@@ -65,6 +69,7 @@ class ConfirmOperationDialog<T> extends ConsumerStatefulWidget {
         summary: summary,
         confirmLabel: confirmLabel,
         run: run,
+        failureFrom: failureFrom,
       ),
     );
     return outcome ?? OperationOutcome<T>.cancelled();
@@ -98,7 +103,7 @@ class _ConfirmOperationDialogState<T>
       final result = await widget.run(_key);
       navigator.pop(OperationOutcome<T>.success(result));
     } catch (e) {
-      final failure = InventoryFailure.from(e);
+      final failure = widget.failureFrom(e);
       if (!mounted) return;
       if (failure.retryable) {
         setState(() {
