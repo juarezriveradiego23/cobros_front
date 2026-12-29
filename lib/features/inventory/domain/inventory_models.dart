@@ -81,6 +81,7 @@ enum MovementType {
   transferOut('transfer_out', 'Salida por transferencia'),
   transferIn('transfer_in', 'Entrada por transferencia'),
   sale('sale', 'Venta'),
+  saleCancellation('sale_cancellation', 'Cancelación de venta'),
   saleReturn('sale_return', 'Devolución de venta'),
   purchaseReceipt('purchase_receipt', 'Compra'),
   supplierReturn('supplier_return', 'Devolución a proveedor');
@@ -247,10 +248,12 @@ class StockEntry {
     this.updatedAt,
     this.averageCost,
     this.stockValue,
+    this._isNegative,
   });
 
   factory StockEntry.fromJson(Map<String, dynamic> json) => StockEntry(
     warehouse: WarehouseRef.fromJson(_map(json['warehouse'])),
+    isNegative: json['isNegative'] as bool?,
     onHand: quantityFromJson(json['onHand']),
     reserved: quantityFromJson(json['reserved']),
     available: quantityFromJson(json['available']),
@@ -278,6 +281,12 @@ class StockEntry {
 
   /// Solo con `inventory.read_costs`.
   final Decimal? stockValue;
+
+  final bool? _isNegative;
+
+  /// Existencia menor que 0 (ventas con `allow_negative_stock`): `isNegative`
+  /// de la API o, si no viene, `onHand < 0`.
+  bool get isNegative => _isNegative ?? onHand < Decimal.zero;
 }
 
 /// Fila de `GET /inventory/stock`.
@@ -292,6 +301,7 @@ class StockRow extends StockEntry {
     super.updatedAt,
     super.averageCost,
     super.stockValue,
+    super.isNegative,
     required this.inventoryId,
     required this.variant,
     required this.product,
@@ -310,6 +320,7 @@ class StockRow extends StockEntry {
       updatedAt: e.updatedAt,
       averageCost: e.averageCost,
       stockValue: e.stockValue,
+      isNegative: e.isNegative,
       inventoryId: json['inventoryId'] as String,
       variant: VariantRef.fromJson(_map(json['variant'])),
       product: ProductRef.fromJson(_map(json['product'])),
@@ -438,15 +449,17 @@ class DocumentRef {
     folio: json['folio'] as String,
   );
 
-  /// `adjustment` o `transfer`.
+  /// `adjustment`, `transfer` o `sale` (también en `sale_cancellation`).
   final String type;
   final String id;
   final String folio;
 
   /// Ruta de la app del documento.
-  String get path => type == 'transfer'
-      ? '/inventory/transfers/$id'
-      : '/inventory/adjustments/$id';
+  String get path => switch (type) {
+    'transfer' => '/inventory/transfers/$id',
+    'sale' => '/sales/$id',
+    _ => '/inventory/adjustments/$id',
+  };
 }
 
 class KardexEntry {

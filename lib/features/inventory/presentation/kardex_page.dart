@@ -228,6 +228,8 @@ class _KardexPageState extends ConsumerState<KardexPage> {
   }
 
   Widget _buildList(StockUnit unit, bool showCosts) {
+    final canOpenSales =
+        ref.watch(currentUserProvider)?.can('sales.read') ?? false;
     if (_items.isEmpty) {
       if (_loading) return const Center(child: CircularProgressIndicator());
       return const Center(child: Text('Sin movimientos'));
@@ -257,6 +259,7 @@ class _KardexPageState extends ConsumerState<KardexPage> {
           entry: entry,
           unit: unit,
           showCosts: showCosts,
+          canOpenSales: canOpenSales,
         );
       },
     );
@@ -337,11 +340,15 @@ class _KardexRow extends StatelessWidget {
     required this.entry,
     required this.unit,
     required this.showCosts,
+    required this.canOpenSales,
   });
 
   final KardexEntry entry;
   final StockUnit unit;
   final bool showCosts;
+
+  /// `sales.read`: el folio de una venta abre su detalle.
+  final bool canOpenSales;
 
   @override
   Widget build(BuildContext context) {
@@ -356,11 +363,14 @@ class _KardexRow extends StatelessWidget {
           Flexible(child: Text(entry.type.label)),
           if (document != null) ...[
             const SizedBox(width: 8),
-            TextButton(
-              key: Key('kardex-document-${entry.id}'),
-              onPressed: () => context.push<Object?>(document.path),
-              child: Text(document.folio),
-            ),
+            if (document.type != 'sale' || canOpenSales)
+              TextButton(
+                key: Key('kardex-document-${entry.id}'),
+                onPressed: () => context.push<Object?>(document.path),
+                child: Text(document.folio),
+              )
+            else
+              Text(document.folio),
           ],
         ],
       ),

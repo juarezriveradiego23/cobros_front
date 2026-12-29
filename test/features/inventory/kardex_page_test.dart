@@ -4,11 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:cobros_front/app/router/app_router.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
+import 'package:cobros_front/features/sales/data/sales_api.dart';
+import 'package:cobros_front/features/sales/presentation/sales_providers.dart';
+import 'package:cobros_front/shared/files/document_exporter.dart';
 
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/auth_fixtures.dart';
 import '../../helpers/fake_inventory_api.dart';
 import '../../helpers/routing_http_adapter.dart';
+
+import '../../helpers/commerce_harness.dart';
+import '../../helpers/fake_document_exporter.dart';
+import '../../helpers/fake_sales_api.dart';
 
 final String _kardex = kardexPath('v-1', 'w-1');
 
@@ -164,5 +171,91 @@ void main() {
     final (container, backend) = await _open(tester, permissions: {});
     expect(container.read(appRouterProvider).state.uri.path, '/');
     expect(backend.adapter.count('GET', _kardex), 0);
+  });
+
+  group('movimientos de venta (design §16.11)', () {
+    setUpAll(preloadTicketFonts);
+
+    Future<ProviderContainer> openSaleKardex(
+      WidgetTester tester,
+      Set<String> permissions,
+    ) async {
+      final backend = FakeInventoryBackend();
+      backend.adapter.on(
+        'GET',
+        _kardex,
+        (_) => FakeResponse(
+          200,
+          kardexPageJson(
+            items: [
+              kardexEntryJson(
+                id: 'm-4',
+                sequence: 4,
+                type: 'sale_cancellation',
+                quantity: '2',
+                onHandAfter: '24',
+                document: {
+                  'type': 'sale',
+                  'id': 'sale-1',
+                  'folio': 'MATRIZ-000123',
+                },
+              ),
+              kardexEntryJson(
+                id: 'm-3',
+                sequence: 3,
+                type: 'sale',
+                direction: 'outbound',
+                quantity: '-2',
+                onHandAfter: '22',
+                document: {
+                  'type': 'sale',
+                  'id': 'sale-1',
+                  'folio': 'MATRIZ-000123',
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      final sales = FakeSalesBackend();
+      sales.adapter.on(
+        'GET',
+        salePath('sale-1'),
+        (_) => FakeResponse(200, saleDetailJson()),
+      );
+      final container = await pumpCobrosApp(tester, [
+        ...authOverrides(
+          FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+        ),
+        ...backend.overrides,
+        salesApiProvider.overrideWithValue(SalesApi(sales.dio)),
+        documentExporterProvider.overrideWithValue(FakeDocumentExporter()),
+        pdfCompressionProvider.overrideWithValue(false),
+      ]);
+      container.read(appRouterProvider).go('/inventory/kardex/v-1/w-1');
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('"Venta" y "Cancelación de venta"; sin sales.read el folio no '
+        'es un enlace', (tester) async {
+      await openSaleKardex(tester, {'inventory.read'});
+      expect(find.text('Venta'), findsOneWidget);
+      expect(find.text('Cancelación de venta'), findsOneWidget);
+      expect(find.text('MATRIZ-000123'), findsNWidgets(2));
+      expect(find.byKey(const Key('kardex-document-m-3')), findsNothing);
+      expect(find.byKey(const Key('kardex-document-m-4')), findsNothing);
+    });
+
+    testWidgets('con sales.read el folio abre /sales/<id>', (tester) async {
+      final container = await openSaleKardex(tester, {
+        'inventory.read',
+        'sales.read',
+      });
+      await tester.tap(find.byKey(const Key('kardex-document-m-3')));
+      await tester.pumpAndSettle();
+      expect(container.read(appRouterProvider).state.uri.path, '/sales/sale-1');
+      expect(find.byKey(const Key('sale-status')), findsOneWidget);
+    });
   });
 }

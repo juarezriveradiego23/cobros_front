@@ -138,4 +138,45 @@ void main() {
     );
     expect(find.text(r'Promedio $10.5714 · Valor $253.71'), findsNWidgets(2));
   });
+
+  testWidgets('"Existencia negativa" manda negative=true y la fila negativa '
+      'dice "Negativa" en color de error', (tester) async {
+    final backend = await _pump(tester);
+    expect(find.text('Negativa'), findsNothing);
+    backend.adapter.on(
+      'GET',
+      stockPath,
+      (_) => FakeResponse(
+        200,
+        pageJson([
+          {
+            ...stockRowJson(
+              inventoryId: 'i-3',
+              onHand: '-3',
+              minimum: null,
+              belowMinimum: false,
+            ),
+            'isNegative': true,
+          },
+        ]),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('stock-negative')));
+    await tester.pumpAndSettle();
+    expect(_lastQuery(backend), {
+      'negative': 'true',
+      'page': '1',
+      'pageSize': '20',
+    });
+    expect(find.byKey(const Key('stock-negative-i-3')), findsOneWidget);
+    final quantities = tester.widget<Text>(
+      find.byKey(const Key('stock-quantities-i-3')),
+    );
+    expect(quantities.data, startsWith('Existencia -3 pza'));
+    final context = tester.element(find.byKey(const Key('stock-negative-i-3')));
+    expect(quantities.style?.color, Theme.of(context).colorScheme.error);
+    await tester.tap(find.byKey(const Key('stock-negative')));
+    await tester.pumpAndSettle();
+    expect(_lastQuery(backend).containsKey('negative'), isFalse);
+  });
 }

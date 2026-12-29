@@ -31,6 +31,7 @@ class _StockListPageState extends ConsumerState<StockListPage> {
   String? _warehouseId;
   bool _belowMinimum = false;
   bool _nonZero = false;
+  bool _negative = false;
   int _page = 0;
   int _total = 0;
   bool _loading = false;
@@ -79,6 +80,7 @@ class _StockListPageState extends ConsumerState<StockListPage> {
                 : search,
             belowMinimum: _belowMinimum,
             nonZero: _nonZero,
+            negative: _negative,
             page: _page + 1,
             pageSize: _pageSize,
           );
@@ -193,6 +195,15 @@ class _StockListPageState extends ConsumerState<StockListPage> {
                     _reload();
                   },
                 ),
+                FilterChip(
+                  key: const Key('stock-negative'),
+                  label: const Text('Existencia negativa'),
+                  selected: _negative,
+                  onSelected: (value) {
+                    setState(() => _negative = value);
+                    _reload();
+                  },
+                ),
               ],
             ),
           ),
@@ -287,7 +298,17 @@ class StockRowTile extends StatelessWidget {
             'Reservado ${unit.format(row.reserved)} · '
             'Disponible ${unit.format(row.available)}',
             key: Key('stock-quantities-${row.inventoryId}'),
+            style: row.isNegative ? TextStyle(color: colors.error) : null,
           ),
+          if (row.isNegative)
+            Text(
+              'Negativa',
+              key: Key('stock-negative-${row.inventoryId}'),
+              style: TextStyle(
+                color: colors.error,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           Text(
             minimum == null
                 ? 'Sin mínimo'
