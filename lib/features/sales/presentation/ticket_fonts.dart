@@ -12,15 +12,12 @@ class TicketFonts {
   final pw.Font regular;
   final pw.Font bold;
 
-  static Future<TicketFonts>? _cache;
+  static TicketFonts? _cache;
 
-  /// Lee los TTF con `rootBundle` (también en `flutter test`) una sola vez.
-  /// Si falla, la siguiente llamada lo vuelve a intentar.
-  static Future<TicketFonts> load() =>
-      _cache ??= _load().catchError((Object e) {
-        _cache = null;
-        throw e;
-      });
+  /// Lee los TTF con `rootBundle` (también en `flutter test`) y guarda las
+  /// fuentes ya cargadas (no el `Future`, que queda ligado a la zona que lo
+  /// creó). Si falla, la siguiente llamada lo vuelve a intentar.
+  static Future<TicketFonts> load() async => _cache ??= await _load();
 
   static Future<TicketFonts> _load() async {
     final regular = await rootBundle.load(regularAsset);

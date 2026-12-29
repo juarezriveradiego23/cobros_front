@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cobros_front/features/auth/domain/auth_state.dart';
+import 'package:cobros_front/features/auth/domain/current_user.dart';
 import 'package:cobros_front/features/auth/presentation/auth_providers.dart';
 import 'package:cobros_front/features/auth/presentation/change_pin_page.dart';
 import 'package:cobros_front/features/auth/presentation/home_page.dart';
 import 'package:cobros_front/features/auth/presentation/login_page.dart';
 import 'package:cobros_front/features/auth/presentation/splash_page.dart';
+import 'package:cobros_front/features/cash/presentation/cash_page.dart';
+import 'package:cobros_front/features/cash/presentation/cash_registers_page.dart';
+import 'package:cobros_front/features/cash/presentation/cash_report_page.dart';
+import 'package:cobros_front/features/cash/presentation/cash_sessions_page.dart';
 import 'package:cobros_front/features/catalog/presentation/barcode_scanner_page.dart';
 import 'package:cobros_front/features/catalog/presentation/product_detail_page.dart';
 import 'package:cobros_front/features/catalog/presentation/product_form_page.dart';
@@ -163,6 +168,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/inventory/warehouses',
         builder: (context, state) => const WarehousesPage(),
       ),
+      // Rutas planas: abrir el corte no construye la lista de sesiones (que
+      // exige otro permiso) ni la caja debajo.
+      GoRoute(path: '/cash', builder: (context, state) => const CashPage()),
+      GoRoute(
+        path: '/cash/registers',
+        builder: (context, state) => const CashRegistersPage(),
+      ),
+      GoRoute(
+        path: '/cash/sessions',
+        builder: (context, state) => const CashSessionsPage(),
+      ),
+      GoRoute(
+        path: '/cash/sessions/:id',
+        builder: (context, state) =>
+            CashReportPage(sessionId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/scan',
         builder: (context, state) => const BarcodeScannerPage(),
@@ -197,6 +218,26 @@ bool _isDocumentForm(
   final rest = location.substring(base.length + 1).split('/');
   return (rest.length == 1 && rest.first == 'new') ||
       (rest.length == 2 && actions.contains(rest.last));
+}
+
+/// Ruta y permiso de las pantallas de venta y caja (design §16.5) salvo
+/// `/cash/sessions/<id>`, que admite `reports.cash` o `cash.close`.
+const Map<String, String> _commercePages = {
+  '/cash': 'cash.open',
+  '/cash/sessions': 'reports.cash',
+  '/cash/registers': 'cash_registers.manage',
+};
+
+/// Redirige a `/` si falta el permiso de una pantalla de venta o caja.
+String? _commerceRedirect(CurrentUser user, String location) {
+  final needed = _commercePages[location];
+  if (needed != null) return user.can(needed) ? null : '/';
+  if (location.startsWith('/cash/sessions/') &&
+      !user.can('reports.cash') &&
+      !user.can('cash.close')) {
+    return '/';
+  }
+  return null;
 }
 
 /// Redirección según la sesión; `null` deja pasar.
@@ -247,6 +288,8 @@ String? authRedirect(AuthState auth, String location) {
           !user.can('inventory.transfer')) {
         return '/inventory/transfers';
       }
+      final commerceRedirect = _commerceRedirect(user, location);
+      if (commerceRedirect != null) return commerceRedirect;
       // /scan solo exige sesión.
       return null;
   }
