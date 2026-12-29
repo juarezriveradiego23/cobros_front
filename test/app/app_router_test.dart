@@ -524,4 +524,86 @@ void main() {
     expect(location(container), '/catalog/units');
     expect(find.text('Kilogramo (kg)'), findsOneWidget);
   });
+
+  group('authRedirect de venta y caja (design §16.5)', () {
+    String? redirect(Set<String> permissions, String location) => authRedirect(
+      Authenticated(testUser(permissions: permissions)),
+      location,
+    );
+    const routes = {
+      '/pos': 'sales.create',
+      '/pos/done/sale-1': 'sales.create',
+      '/cash': 'cash.open',
+      '/cash/sessions': 'reports.cash',
+      '/cash/sessions/s-1': 'reports.cash',
+      '/cash/registers': 'cash_registers.manage',
+      '/sales': 'sales.read',
+      '/sales/sale-1': 'sales.read',
+      '/payments/pending': 'payments.verify',
+      '/settings/ticket': 'ticket_settings.manage',
+    };
+
+    test('cada ruta pasa con su permiso y sin él lleva al inicio', () {
+      for (final MapEntry(key: path, value: permission) in routes.entries) {
+        expect(redirect({permission}, path), isNull, reason: path);
+        expect(redirect({}, path), '/', reason: path);
+        final others = {
+          for (final p in routes.values)
+            if (p != permission) p,
+        };
+        if (path != '/cash/sessions/s-1') {
+          expect(redirect(others, path), '/', reason: '$path sin $permission');
+        }
+      }
+    });
+
+    test('el corte admite cash.close; la lista de sesiones no', () {
+      expect(redirect({'cash.close'}, '/cash/sessions/s-1'), isNull);
+      expect(redirect({'cash.close'}, '/cash/sessions'), '/');
+      expect(redirect({'reports.cash'}, '/cash/sessions/s-1'), isNull);
+      expect(redirect({'cash.open'}, '/cash/sessions/s-1'), '/');
+    });
+
+    test('sin sesión todas van a /login', () {
+      for (final path in routes.keys) {
+        expect(
+          authRedirect(const Unauthenticated(), path),
+          '/login',
+          reason: path,
+        );
+      }
+    });
+  });
+
+  testWidgets('el inicio muestra los accesos de venta y caja según los '
+      'permisos', (tester) async {
+    const buttons = {
+      'Punto de venta': 'sales.create',
+      'Caja': 'cash.open',
+      'Ventas': 'sales.read',
+      'Transferencias por verificar': 'payments.verify',
+      'Cortes': 'reports.cash',
+      'Cajas': 'cash_registers.manage',
+      'Datos del ticket': 'ticket_settings.manage',
+    };
+    Future<void> pumpWith(Set<String> permissions) => pumpCobrosApp(
+      tester,
+      authOverrides(
+        FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+      ),
+    );
+    await pumpWith({});
+    for (final label in buttons.keys) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+    for (final MapEntry(key: label, value: permission) in buttons.entries) {
+      await pumpWith({permission});
+      expect(find.text(label), findsOneWidget, reason: label);
+      for (final other in buttons.keys) {
+        if (other != label) {
+          expect(find.text(other), findsNothing, reason: '$label: $other');
+        }
+      }
+    }
+  });
 }

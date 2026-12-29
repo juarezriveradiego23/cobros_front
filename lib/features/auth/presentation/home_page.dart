@@ -53,6 +53,55 @@ class HomePage extends ConsumerWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
+                    if (user.can('sales.create'))
+                      FilledButton.icon(
+                        key: const Key('home-pos'),
+                        onPressed: () => context.push('/pos'),
+                        icon: const Icon(Icons.point_of_sale),
+                        label: const Text('Punto de venta'),
+                      ),
+                    if (user.can('cash.open'))
+                      FilledButton.icon(
+                        key: const Key('home-cash'),
+                        onPressed: () => context.push('/cash'),
+                        icon: const Icon(Icons.payments_outlined),
+                        label: const Text('Caja'),
+                      ),
+                    if (user.can('sales.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-sales'),
+                        onPressed: () => context.push('/sales'),
+                        icon: const Icon(Icons.receipt_outlined),
+                        label: const Text('Ventas'),
+                      ),
+                    if (user.can('payments.verify'))
+                      OutlinedButton.icon(
+                        key: const Key('home-pending-transfers'),
+                        onPressed: () => context.push('/payments/pending'),
+                        icon: const Icon(Icons.account_balance_outlined),
+                        label: const Text('Transferencias por verificar'),
+                      ),
+                    if (user.can('reports.cash'))
+                      OutlinedButton.icon(
+                        key: const Key('home-cash-sessions'),
+                        onPressed: () => context.push('/cash/sessions'),
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: const Text('Cortes'),
+                      ),
+                    if (user.can('cash_registers.manage'))
+                      OutlinedButton.icon(
+                        key: const Key('home-cash-registers'),
+                        onPressed: () => context.push('/cash/registers'),
+                        icon: const Icon(Icons.point_of_sale_outlined),
+                        label: const Text('Cajas'),
+                      ),
+                    if (user.can('ticket_settings.manage'))
+                      OutlinedButton.icon(
+                        key: const Key('home-ticket-settings'),
+                        onPressed: () => context.push('/settings/ticket'),
+                        icon: const Icon(Icons.receipt_long),
+                        label: const Text('Datos del ticket'),
+                      ),
                     if (user.can('users.read'))
                       FilledButton.icon(
                         onPressed: () => context.push('/users'),

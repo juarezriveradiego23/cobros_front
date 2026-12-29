@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
 
+import '../../helpers/fake_inventory_api.dart';
+
 /// `INSTANT_PATTERN` de la API (design §9.3.2).
 final _instant = RegExp(
   r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$',
@@ -90,5 +92,33 @@ void main() {
       expect(type.label, isNotEmpty);
     }
     expect(MovementType.fromApi('adjustment_in').label, 'Ajuste de entrada');
+  });
+
+  test('DocumentRef.path de transfer, sale y adjustment', () {
+    DocumentRef ref(String type) =>
+        DocumentRef(type: type, id: 'x-1', folio: 'F-1');
+    expect(ref('transfer').path, '/inventory/transfers/x-1');
+    expect(ref('sale').path, '/sales/x-1');
+    expect(ref('adjustment').path, '/inventory/adjustments/x-1');
+  });
+
+  test('kardex de ventas: "Venta" y "Cancelación de venta"', () {
+    expect(MovementType.fromApi('sale').label, 'Venta');
+    expect(
+      MovementType.fromApi('sale_cancellation'),
+      MovementType.saleCancellation,
+    );
+    expect(MovementType.saleCancellation.label, 'Cancelación de venta');
+  });
+
+  test('isNegative viene de la API o, sin ella, de onHand < 0', () {
+    StockEntry entry(String onHand, [bool? isNegative]) => StockEntry.fromJson({
+      ...stockEntryJson(onHand: onHand),
+      'isNegative': ?isNegative,
+    });
+    expect(entry('-1.500', true).isNegative, isTrue);
+    expect(entry('0', false).isNegative, isFalse);
+    expect(entry('-2').isNegative, isTrue);
+    expect(entry('2').isNegative, isFalse);
   });
 }

@@ -394,6 +394,131 @@ flutter test integration_test/inventory_test.dart -d linux \
 En Windows es el mismo comando que el del catálogo con
 `integration_test/inventory_test.dart` y `-d windows`.
 
+## Punto de venta y caja
+
+Caja (abrir con fondo inicial, entradas, retiros, cierre con efectivo contado
+y corte), punto de venta con carrito, descuentos, pagos combinados (efectivo,
+tarjeta y transferencia), venta terminada con el ticket, ventas con
+cancelación, transferencias por verificar, cortes, cajas y datos del ticket.
+Los precios incluyen IVA; la app calcula una vista previa y el total que vale
+es el de la API. El cobro guarda en el equipo (Drift) la clave
+`Idempotency-Key` y el cuerpo antes de enviarlo: si la red falla, "Reintentar"
+(en el cobro o en el aviso "Hay un cobro sin confirmar" del punto de venta)
+repite la misma venta y no se cobra dos veces. El ticket y el corte son PDF de
+80 mm generados en la app; no hace falta impresora.
+
+### Levantar la API en 3100
+
+En `cobros_api` (rama `feature/pos-ventas-caja`), sin detener una API que ya
+esté en 3000:
+
+```bash
+npm run db:up        # PostgreSQL, Redis y MinIO
+npm run db:seed      # formas de pago, caja-1 y datos del ticket de demo
+npm run db:seed:qa   # demo-b, usuarios QA (con qa-gerente), caja-1 de demo-b
+npm run build
+PORT=3100 node dist/main.js
+```
+
+Los PIN de QA están en `cobros_api/.env` (`QA_ADMIN_PIN`, `QA_GERENTE_PIN`,
+`QA_CASHIER_PIN`, `QA_WAREHOUSE_PIN`). `demo` y `demo-b` permiten vender sin
+existencia registrada (`allow_negative_stock`).
+
+### Validar en Chrome
+
+1. `flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json --dart-define=ORGANIZATION_CODE=demo-b --dart-define=API_BASE_URL=http://127.0.0.1:3100`.
+2. Entra con `qa-cajero`. Inicio → Caja: elige `Caja 1`, fondo `500.00`,
+   "Abrir caja" y confirma. La caja muestra apertura, ventas y efectivo
+   esperado.
+3. "Punto de venta": escribe `DEMOB-SEM-1K` y Enter (lo agrega); escribe
+   `semilla` sin Enter (busca por texto; `Semilla de pasto 1 kg`). Agrega `DEMOB-CLA-KG` y toca su
+   cantidad para poner `0.500`. F2 enfoca la búsqueda y F9 abre el cobro.
+4. "Cobrar": agrega Tarjeta con `100.00` y autorización `AUT-123`, toca
+   "Exacto" o un monto rápido para el efectivo y "Confirmar cobro". La venta
+   terminada muestra folio, total, pagos y cambio.
+5. Ticket: "Descargar PDF" descarga `ticket-<FOLIO>.pdf`; "Compartir" en Chrome
+   de Linux descarga con el aviso "Tu navegador no permite compartir archivos;
+   se descargó el PDF"; "Imprimir" abre el diálogo del navegador; "Enviar por
+   WhatsApp" abre `wa.me` en otra pestaña con el texto del ticket (10 dígitos
+   se envían con lada 52).
+6. Un descuento de 15 % en una partida (el límite es 10 %) pide la autorización
+   de un supervisor en el cobro: usa
+   `qa-gerente` y su PIN. Sin autorización la venta no se guarda.
+7. Caja → "Retiro" mayor que el esperado muestra el mensaje de la API junto al
+   importe. "Cerrar caja": captura el contado; antes de confirmar se ve
+   "Sobrante $x", "Faltante $x" o "Sin diferencia". Al cerrar se abre el corte
+   definitivo con Compartir y Descargar PDF.
+8. Con `qa-gerente`: Ventas (filtros, detalle y "Cancelar venta" mientras la
+   sesión siga abierta; con tarjeta avisa "Anula el cargo en la terminal"),
+   Transferencias por verificar (Verificar y Rechazar con motivo) y Cortes
+   (cerrar la caja de otro cajero pide motivo).
+9. Con `qa-admin`: Cajas (alta, edición, desactivar y reactivar) y Datos del
+   ticket (nombre comercial, pie, dirección y teléfono con vista previa).
+10. Existencias: "Existencia negativa" filtra los saldos menores que 0 (salen
+    con la etiqueta "Negativa") y el kardex muestra "Venta" y "Cancelación de
+    venta" con el folio (enlace a la venta solo con permiso de ver ventas).
+
+| Usuario | Ve |
+| --- | --- |
+| `qa-admin` | Todo, incluidas Cajas y Datos del ticket |
+| `qa-gerente` | Punto de venta, Caja, Ventas de todos, cancelar, autorizar descuentos, Transferencias por verificar y Cortes |
+| `qa-cajero` | Punto de venta, Caja (su sesión y su corte) y sus Ventas; descuentos sobre el límite y cancelaciones con el PIN de un supervisor |
+| `qa-almacen` | Sin punto de venta ni caja |
+
+### Android (pendiente de prueba manual)
+
+No se compila en la máquina de desarrollo. Con un emulador o un teléfono:
+
+1. `flutter run -d <dispositivo> --dart-define-from-file=config/dev.json --dart-define=ORGANIZATION_CODE=demo-b --dart-define=API_BASE_URL=http://<IP del equipo>:3100`
+   (en el emulador la API del equipo es `http://10.0.2.2:3100`).
+2. Vende con `qa-cajero` como en Chrome.
+3. "Compartir" abre la hoja del sistema; elige WhatsApp: el PDF del ticket
+   llega como documento y no aparece ningún aviso.
+4. "Descargar PDF" abre la misma hoja con el aviso "Elige Guardar en Archivos
+   o en Drive".
+5. "Enviar por WhatsApp" abre la app de WhatsApp con el texto del ticket.
+6. "Imprimir" aparece si hay un servicio de impresión.
+
+### Windows (pendiente de prueba manual)
+
+1. `flutter build windows --dart-define-from-file=config/dev.json` o
+   `flutter run -d windows` con los mismos `--dart-define` que en Chrome.
+2. "Compartir" abre la ventana de compartir de Windows 10 1809 o posterior; en
+   versiones anteriores guarda el PDF con el aviso "Este equipo no permite
+   compartir archivos; se guardó el PDF".
+3. "Descargar PDF" abre el diálogo de guardar y muestra la ruta.
+4. "Imprimir" abre el diálogo de impresión.
+5. "Enviar por WhatsApp" abre `wa.me` en el navegador.
+
+**WhatsApp** (enviar el PDF por Compartir y el texto por enlace) queda como
+prueba manual del usuario en Android, Windows y Chrome de Android; en esta
+fase no se declara probado.
+
+### Prueba de integración del punto de venta
+
+Con la API en 3100 y los dos seeds. La prueba comprueba que
+`GET /api/v1/sales` sin token responde 401 (un 404 es una API sin ventas),
+entra con `qa-cajero`, cierra por HTTP con `qa-admin` cualquier sesión abierta
+en `caja-1` o de `qa-cajero`, abre `caja-1` con fondo 500.00, vende
+`DEMOB-SEM-1K` y 0.500 de `DEMOB-CLA-KG` con tarjeta + efectivo, genera el PDF
+del ticket (empieza con `%PDF`) y cierra la caja con el efectivo esperado
+("Sin diferencia").
+
+```bash
+QA_ADMIN_PIN=$(grep '^QA_ADMIN_PIN=' ../cobros_api/.env | cut -d= -f2)
+QA_CASHIER_PIN=$(grep '^QA_CASHIER_PIN=' ../cobros_api/.env | cut -d= -f2)
+DISPLAY=:1 flutter test integration_test/pos_test.dart -d linux \
+  --dart-define-from-file=config/dev.json \
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 \
+  --dart-define=ORGANIZATION_CODE=demo-b \
+  --dart-define=E2E_USERNAME=qa-cajero --dart-define=E2E_PIN=$QA_CASHIER_PIN \
+  --dart-define=E2E_ADMIN_PIN=$QA_ADMIN_PIN
+```
+
+`E2E_ADMIN_USERNAME` cambia el usuario de la limpieza (por defecto
+`qa-admin`). En Windows es el mismo comando con `-d windows` y los PIN puestos a
+mano.
+
 ## Trabajar en Windows
 
 1. Instala Git for Windows reciente (2.42 o superior; el repositorio usa

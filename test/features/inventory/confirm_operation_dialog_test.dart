@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:cobros_front/features/inventory/domain/adjustment_models.dart';
+import 'package:cobros_front/features/inventory/domain/inventory_failure.dart';
 import 'package:cobros_front/features/inventory/domain/operation_result.dart';
 import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
 import 'package:cobros_front/features/inventory/presentation/widgets/confirm_operation_dialog.dart';
+import 'package:cobros_front/features/sales/domain/sales_failure.dart';
 
 import '../../helpers/fake_inventory_api.dart';
 import '../../helpers/routing_http_adapter.dart';
@@ -18,8 +20,9 @@ typedef _Outcome = OperationOutcome<OperationResult<AdjustmentDetail>>;
 
 Future<List<_Outcome>> _pump(
   WidgetTester tester,
-  FakeInventoryBackend backend,
-) async {
+  FakeInventoryBackend backend, {
+  InventoryFailure Function(Object error)? failureFrom,
+}) async {
   final outcomes = <_Outcome>[];
   await tester.pumpWidget(
     ProviderScope(
@@ -31,14 +34,25 @@ Future<List<_Outcome>> _pump(
               key: const Key('open'),
               onPressed: () async {
                 final api = ref.read(adjustmentsApiProvider);
+                Future<OperationResult<AdjustmentDetail>> run(String key) =>
+                    api.apply('adj-1', idempotencyKey: key);
                 outcomes.add(
-                  await ConfirmOperationDialog.show(
-                    context,
-                    title: 'Aplicar AJ-000001',
-                    summary: const Text('1 partida'),
-                    confirmLabel: 'Aplicar',
-                    run: (key) => api.apply('adj-1', idempotencyKey: key),
-                  ),
+                  failureFrom == null
+                      ? await ConfirmOperationDialog.show(
+                          context,
+                          title: 'Aplicar AJ-000001',
+                          summary: const Text('1 partida'),
+                          confirmLabel: 'Aplicar',
+                          run: run,
+                        )
+                      : await ConfirmOperationDialog.show(
+                          context,
+                          title: 'Aplicar AJ-000001',
+                          summary: const Text('1 partida'),
+                          confirmLabel: 'Aplicar',
+                          run: run,
+                          failureFrom: failureFrom,
+                        ),
                 );
               },
               child: const Text('Abrir'),
@@ -168,5 +182,53 @@ void main() {
     await _tap(tester, find.byKey(const Key('open')));
     await _tap(tester, _confirm);
     expect(_keys(backend), ['key-2']);
+  });
+
+  group('failureFrom', () {
+    FakeInventoryBackend closedSession() {
+      final backend = FakeInventoryBackend();
+      backend.adapter.on(
+        'POST',
+        _apply,
+        (_) => FakeResponse(
+          409,
+          errorJson(
+            409,
+            'cash_session_closed',
+            'La sesión de caja ya está cerrada',
+          ),
+        ),
+      );
+      return backend;
+    }
+
+    testWidgets('sin failureFrom sigue produciendo InventoryFailure', (
+      tester,
+    ) async {
+      final outcomes = await _pump(tester, closedSession());
+      await _tap(tester, find.byKey(const Key('open')));
+      await _tap(tester, _confirm);
+      final failed = outcomes.single as OperationFailed<Object?>;
+      expect(failed.failure, isNot(isA<SalesFailure>()));
+      expect(failed.failure.code, 'cash_session_closed');
+    });
+
+    testWidgets('con SalesFailure.from el fallo es SalesFailure', (
+      tester,
+    ) async {
+      final outcomes = await _pump(
+        tester,
+        closedSession(),
+        failureFrom: SalesFailure.from,
+      );
+      await _tap(tester, find.byKey(const Key('open')));
+      await _tap(tester, _confirm);
+      final failed = outcomes.single as OperationFailed<Object?>;
+      expect(failed.failure, isA<SalesFailure>());
+      expect(
+        failed.failure.message,
+        SalesFailure.messages['cash_session_closed'],
+      );
+    });
   });
 }

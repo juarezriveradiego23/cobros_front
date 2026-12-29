@@ -38,6 +38,7 @@ class InventoryApi {
     String? search,
     bool belowMinimum = false,
     bool nonZero = false,
+    bool negative = false,
     int page = 1,
     int pageSize = 20,
   }) => inventoryCall(() async {
@@ -48,6 +49,7 @@ class InventoryApi {
         if (search != null && search.isNotEmpty) 'search': search,
         if (belowMinimum) 'belowMinimum': 'true',
         if (nonZero) 'nonZero': 'true',
+        if (negative) 'negative': 'true',
         'page': page,
         'pageSize': pageSize,
       },

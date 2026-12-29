@@ -91,6 +91,35 @@ void main() {
     _expectMessage('$_stockMessage.');
   });
 
+  testWidgets('desactivar un almacén con caja activa muestra '
+      'warehouse_in_use', (tester) async {
+    await _open(
+      tester,
+      '/inventory/warehouses',
+      warehousePerms,
+      (a) => a.on(
+        'POST',
+        '${WarehousesApi.path}/w-2/deactivate',
+        (_) => FakeResponse(
+          409,
+          errorJson(
+            409,
+            'warehouse_in_use',
+            'Una caja activa usa este almacén',
+          ),
+        ),
+      ),
+    );
+    await _tap(tester, find.byKey(const Key('warehouse-toggle-w-2')));
+    await _tap(tester, find.byKey(const Key('warehouse-toggle-confirm')));
+    _expectMessage(AuthFailure.messages['warehouse_in_use']!);
+    expect(
+      AuthFailure.messages['warehouse_in_use'],
+      'Una caja activa usa este almacén; cámbiale el almacén o desactívala '
+      'primero.',
+    );
+  });
+
   testWidgets('reactivar un almacén sin mensaje usa el genérico', (
     tester,
   ) async {

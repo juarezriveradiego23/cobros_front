@@ -123,6 +123,9 @@ class AuthFailure {
         'desactivarlo.',
     'warehouse_has_open_transfers':
         'El almacén tiene transferencias enviadas sin recibir.',
+    'warehouse_in_use':
+        'Una caja activa usa este almacén; cámbiale el almacén o desactívala '
+        'primero.',
     'unit_change_blocked':
         'No se puede cambiar la unidad: el producto ya tiene movimientos de '
         'inventario.',
