@@ -353,6 +353,12 @@ void main() {
       () => _enabled(tester, charge),
       waitingFor: 'el botón Cobrar habilitado',
     );
+    // El aviso "Caja abierta" tapa el botón Cobrar mientras se ve.
+    await _pumpUntil(
+      tester,
+      () => !_present(find.byType(SnackBar)),
+      waitingFor: 'que se oculte el aviso de la caja',
+    );
     await _tap(tester, charge);
     final total = find.byKey(const Key('checkout-total'));
     await _pumpUntil(
