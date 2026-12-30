@@ -37,6 +37,8 @@ import 'package:cobros_front/features/sales/presentation/refunds_page.dart';
 import 'package:cobros_front/features/sales/presentation/sale_detail_page.dart';
 import 'package:cobros_front/features/sales/presentation/sales_list_page.dart';
 import 'package:cobros_front/features/sales/presentation/ticket_settings_page.dart';
+import 'package:cobros_front/features/suppliers/presentation/supplier_form_page.dart';
+import 'package:cobros_front/features/suppliers/presentation/suppliers_list_page.dart';
 import 'package:cobros_front/features/users/presentation/user_detail_page.dart';
 import 'package:cobros_front/features/users/presentation/user_form_page.dart';
 import 'package:cobros_front/features/users/presentation/users_list_page.dart';
@@ -221,6 +223,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const RefundsPage(),
       ),
       GoRoute(
+        path: '/suppliers',
+        builder: (context, state) => const SuppliersListPage(),
+        routes: [
+          // 'new' antes de ':id' para que no se tome como id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const SupplierFormPage(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                SupplierFormPage(supplierId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+      GoRoute(
         path: '/settings/ticket',
         builder: (context, state) => const TicketSettingsPage(),
       ),
@@ -287,6 +305,17 @@ String? _commerceRedirect(CurrentUser user, String location) {
   return null;
 }
 
+/// Proveedores y compras (design de compras §15.6).
+String? _purchasesRedirect(CurrentUser user, String location) {
+  final isSuppliers =
+      location == '/suppliers' || location.startsWith('/suppliers/');
+  if (isSuppliers && !user.can('suppliers.read')) return '/';
+  if (location == '/suppliers/new' && !user.can('suppliers.manage')) {
+    return '/suppliers';
+  }
+  return null;
+}
+
 /// Redirección según la sesión; `null` deja pasar.
 String? authRedirect(AuthState auth, String location) {
   switch (auth) {
@@ -337,6 +366,8 @@ String? authRedirect(AuthState auth, String location) {
       }
       final commerceRedirect = _commerceRedirect(user, location);
       if (commerceRedirect != null) return commerceRedirect;
+      final purchasesRedirect = _purchasesRedirect(user, location);
+      if (purchasesRedirect != null) return purchasesRedirect;
       // /scan solo exige sesión.
       return null;
   }

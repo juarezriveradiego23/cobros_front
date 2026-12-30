@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/misc.dart';
 
 import 'package:cobros_front/core/network/dio_factory.dart';
 import 'package:cobros_front/features/suppliers/data/suppliers_api.dart';
+import 'package:cobros_front/features/suppliers/presentation/suppliers_providers.dart';
 
 import 'routing_http_adapter.dart';
 
@@ -86,7 +88,6 @@ Map<String, dynamic> supplierDetailJson({
 
 /// [SuppliersApi] real sobre un [RoutingHttpAdapter]. `GET /suppliers`
 /// responde el proveedor de ejemplo y `GET /suppliers/sup-1` su detalle.
-/// FEAT-005 agrega `overrides` con `suppliersApiProvider`.
 class FakeSuppliersBackend {
   FakeSuppliersBackend() {
     dio.httpClientAdapter = adapter;
@@ -112,4 +113,6 @@ class FakeSuppliersBackend {
   final Dio dio = createDio('http://api.test');
 
   late final SuppliersApi api = SuppliersApi(dio);
+
+  List<Override> get overrides => [suppliersApiProvider.overrideWithValue(api)];
 }
