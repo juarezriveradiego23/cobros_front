@@ -5,7 +5,9 @@ import 'package:cobros_front/features/inventory/presentation/inventory_providers
 
 /// Almacenes activos. Con [allLabel] es un filtro (`null` = todos); sin él es
 /// un campo de formulario obligatorio con [label]. [excludeId] quita un
-/// almacén de las opciones (el origen de una transferencia).
+/// almacén de las opciones (el origen de una transferencia). Con [branchId]
+/// solo ofrece los almacenes de esa sucursal (editar una orden de compra);
+/// un [value] fuera del filtro se trata como ausente.
 class WarehouseDropdown extends ConsumerWidget {
   const WarehouseDropdown({
     super.key,
@@ -15,6 +17,7 @@ class WarehouseDropdown extends ConsumerWidget {
     this.label = 'Almacén',
     this.excludeId,
     this.enabled = true,
+    this.branchId,
   });
 
   final String? value;
@@ -23,12 +26,14 @@ class WarehouseDropdown extends ConsumerWidget {
   final String label;
   final String? excludeId;
   final bool enabled;
+  final String? branchId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final warehouses = [
       for (final w in ref.watch(activeWarehousesProvider).value ?? const [])
-        if (w.id != excludeId) w,
+        if (w.id != excludeId && (branchId == null || w.branch.id == branchId))
+          w,
     ];
     final selected = warehouses.any((w) => w.id == value) ? value : null;
     final items = [

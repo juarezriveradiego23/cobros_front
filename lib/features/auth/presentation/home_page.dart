@@ -149,6 +149,20 @@ class HomePage extends ConsumerWidget {
                         icon: const Icon(Icons.warehouse_outlined),
                         label: const Text('Almacenes'),
                       ),
+                    if (user.can('suppliers.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-suppliers'),
+                        onPressed: () => context.push('/suppliers'),
+                        icon: const Icon(Icons.storefront_outlined),
+                        label: const Text('Proveedores'),
+                      ),
+                    if (user.can('purchases.read'))
+                      OutlinedButton.icon(
+                        key: const Key('home-purchases'),
+                        onPressed: () => context.push('/purchases'),
+                        icon: const Icon(Icons.shopping_cart_outlined),
+                        label: const Text('Compras'),
+                      ),
                     if (user.can('categories.manage'))
                       OutlinedButton.icon(
                         onPressed: () => context.push('/catalog/categories'),

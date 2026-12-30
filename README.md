@@ -202,7 +202,7 @@ flutter test integration_test -d linux --dart-define-from-file=config/dev.json
 (`test/helpers/fake_http_client_adapter.dart`, `routing_http_adapter.dart`) y
 fakes del repositorio de sesión.
 
-`integration_test/` tiene tres pruebas:
+`integration_test/` tiene seis pruebas:
 
 - `app_test.dart`: arranca la app sin backend y espera el login.
 - `auth_login_test.dart`: inicia sesión contra la API real, acepta "Cambiar
@@ -212,9 +212,12 @@ fakes del repositorio de sesión.
   mensaje claro si falta).
 - `catalog_test.dart`: alta de un producto con precio contra la API real (ver
   "Catálogo").
+- `inventory_test.dart`, `pos_test.dart` y `purchases_test.dart`: inventario,
+  punto de venta y compras contra la API real (ver sus secciones).
 
-Las dos últimas se corren con el usuario QA de `demo-b`, nunca con `admin` de
-`demo`; el comando está en "Catálogo → Prueba de integración".
+Las que usan la API se corren con los usuarios QA de `demo-b`, nunca con
+`admin` de `demo`; los comandos están en "Prueba de integración" de cada
+sección.
 
 ## Catálogo
 
@@ -518,6 +521,123 @@ DISPLAY=:1 flutter test integration_test/pos_test.dart -d linux \
 `E2E_ADMIN_USERNAME` cambia el usuario de la limpieza (por defecto
 `qa-admin`). En Windows es el mismo comando con `-d windows` y los PIN puestos a
 mano.
+
+## Compras y proveedores
+
+Proveedores con contactos (alta, edición, desactivar y reactivar), órdenes de
+compra con borrador → autorizada → parcialmente recibida → recibida (o cerrada
+y cancelada con motivo), recepción parcial o completa con factura y contado o
+crédito, recepción directa sin orden previa y la orden en PDF tamaño carta con
+Compartir, Descargar, Imprimir y WhatsApp. Los costos van **sin IVA**: el IVA
+se muestra por tasa y el costo que entra al inventario es el neto de descuento.
+Las existencias solo suben al recibir. Recibir y autorizar usan
+`Idempotency-Key`: "Reintentar" tras un error de red repite la misma operación.
+El PDF y WhatsApp aparecen solo con permiso de ver costos.
+
+### Levantar la API en 3100
+
+En `cobros_api` (rama `feature/compras`), sin detener una API que ya esté en
+3000:
+
+```bash
+npm run db:up        # PostgreSQL, Redis y MinIO
+npm run db:seed      # permisos de compras y el proveedor de ejemplo de demo
+npm run db:seed:qa   # demo-b, usuarios QA, "Mayorista del Norte" y la orden OC-MATRIZ-000001
+npm run build
+PORT=3100 node dist/main.js
+```
+
+Los PIN de QA están en `cobros_api/.env` (`QA_ADMIN_PIN`, `QA_GERENTE_PIN`,
+`QA_CASHIER_PIN`, `QA_WAREHOUSE_PIN`).
+
+### Validar en Chrome
+
+1. `flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json --dart-define=ORGANIZATION_CODE=demo-b --dart-define=API_BASE_URL=http://127.0.0.1:3100`.
+2. Entra con `qa-almacen`. Inicio → **Compras** → **Nueva orden**. "Elegir
+   proveedor": busca `Mayorista` y elige "Mayorista del Norte"; almacén destino
+   `Almacén principal (principal)`. "Agregar partida": `DEMOB-PIN-HU`, cantidad
+   `10`, costo sin IVA `100.0000`, descuento 10 %. Los totales muestran
+   subtotal, descuento, IVA 16 % y total `$1,044.00`. "Guardar": se abre el
+   detalle en **Borrador** con su folio `OC-MATRIZ-…`. "Cerrar sesión".
+3. Entra con `qa-gerente`. Compras → la orden → **Autorizar**: el diálogo
+   muestra proveedor, partidas, total y la versión revisada; confirma. La
+   orden queda **Autorizada** y el historial muestra "Borrador → Autorizada"
+   con el usuario. "Cerrar sesión".
+4. Entra con `qa-almacen`. Compras → la orden → **Recibir**: la partida trae
+   precargado el pendiente (10). Cambia a `4`: aparece el aviso de recepción
+   parcial. "Confirmar recepción" y confirma: la orden queda **Parcialmente
+   recibida** con la recepción `RC-MATRIZ-…`. Recibe otra vez con los `6`
+   restantes: **Recibida**.
+5. Inicio → Existencias: busca `DEMOB-PIN-HU`; la existencia subió 10. Toca la
+   fila: el kardex muestra arriba dos "Recepción de compra" a `$90.0000` (sin
+   IVA) con `RC-… (OC-…)`; el enlace lleva a la orden.
+6. Recepción directa: Compras → **Recepción directa**. Proveedor, almacén,
+   partida `DEMOB-MAN-01` con cantidad y costo, folio de la factura y
+   Contado o Crédito (con crédito se ve el vencimiento). "Registrar recepción"
+   y confirma: se abre la orden **Recibida** con la etiqueta "Recepción
+   directa", sin autorizador. El filtro "Recepciones directas" de la lista la
+   muestra.
+7. PDF de la orden (en el detalle): "Descargar PDF" descarga
+   `orden-compra-<FOLIO>.pdf`; "Compartir" en Chrome de Linux descarga con el
+   aviso "Tu navegador no permite compartir archivos; se descargó el PDF";
+   "Imprimir" abre el diálogo del navegador. Un borrador sale con la marca
+   "BORRADOR" y una cancelada con "CANCELADA".
+8. "Enviar por WhatsApp" abre el diálogo con sugerencias: "Proveedor" (el
+   teléfono del proveedor) y cada contacto (para "Mayorista del Norte", "Laura
+   Méndez"); elige una o escribe otro número y abre `wa.me` en otra pestaña con
+   el folio, las partidas y el total.
+9. Con `qa-gerente`: Proveedores → "Nuevo proveedor" (RFC en minúsculas se
+   guarda en mayúsculas; uno repetido muestra el error de la API), contactos,
+   desactivar y reactivar. En Compras: "Cerrar" una orden parcialmente recibida
+   y "Cancelar" un borrador o una autorizada, los dos con motivo; filtros por
+   estado, proveedor, almacén, fechas, "Por vencer" y "Vencidas".
+
+| Usuario | Ve |
+| --- | --- |
+| `qa-admin` | Todo: Proveedores (con alta y edición) y Compras con todas las acciones |
+| `qa-gerente` | Proveedores (alta, edición, desactivar y reactivar) y Compras: crear, editar, autorizar, recibir, recepción directa, cerrar, cancelar, PDF y WhatsApp |
+| `qa-almacen` | Proveedores (solo consulta) y Compras: crear y editar borradores, recibir, recepción directa, PDF y WhatsApp; sin Autorizar, Cerrar ni Cancelar |
+| `qa-cajero` | Sin Proveedores ni Compras |
+
+### Prueba de integración de compras
+
+Con la API de `feature/compras` en 3100 y los dos seeds. La prueba comprueba
+que `GET /api/v1/purchase-orders` sin token responde 401 (un 404 es una API
+sin compras); `qa-almacen` crea una orden de 1 `DEMOB-PIN-BL` a 310.0000 con
+"Mayorista del Norte" en `principal` (total `$359.60`), `qa-gerente` la
+autoriza y `qa-almacen` la recibe completa; la existencia sube 1 y el kardex
+muestra arriba "Recepción de compra" con `RC-… (OC-…)`. Cada corrida sube 1 la
+existencia de `DEMOB-PIN-BL` sin cambiar su promedio.
+
+```bash
+QA_WAREHOUSE_PIN=$(grep '^QA_WAREHOUSE_PIN=' ../cobros_api/.env | cut -d= -f2)
+QA_GERENTE_PIN=$(grep '^QA_GERENTE_PIN=' ../cobros_api/.env | cut -d= -f2)
+DISPLAY=:1 flutter test integration_test/purchases_test.dart -d linux \
+  --dart-define-from-file=config/dev.json \
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 \
+  --dart-define=ORGANIZATION_CODE=demo-b \
+  --dart-define=E2E_WAREHOUSE_PIN=$QA_WAREHOUSE_PIN \
+  --dart-define=E2E_MANAGER_PIN=$QA_GERENTE_PIN
+```
+
+`E2E_WAREHOUSE_USERNAME` y `E2E_MANAGER_USERNAME` cambian los usuarios (por
+defecto `qa-almacen` y `qa-gerente`). Para no dejar los PIN en la línea de
+comandos, ponlos en un JSON temporal
+(`{"E2E_WAREHOUSE_PIN": "…", "E2E_MANAGER_PIN": "…"}`) y pásalo con un segundo
+`--dart-define-from-file`; bórralo al terminar.
+
+En Windows (PowerShell, desde `cobros_front`):
+
+```powershell
+$env:QA_WAREHOUSE_PIN = (Select-String '^QA_WAREHOUSE_PIN=' ..\cobros_api\.env).Line.Split('=')[1]
+$env:QA_GERENTE_PIN = (Select-String '^QA_GERENTE_PIN=' ..\cobros_api\.env).Line.Split('=')[1]
+flutter test integration_test/purchases_test.dart -d windows `
+  --dart-define-from-file=config/dev.json `
+  --dart-define=API_BASE_URL=http://127.0.0.1:3100 `
+  --dart-define=ORGANIZATION_CODE=demo-b `
+  "--dart-define=E2E_WAREHOUSE_PIN=$env:QA_WAREHOUSE_PIN" `
+  "--dart-define=E2E_MANAGER_PIN=$env:QA_GERENTE_PIN"
+```
 
 ## Trabajar en Windows
 

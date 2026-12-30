@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cobros_front/features/catalog/domain/tax.dart';
 import 'package:cobros_front/features/inventory/domain/inventory_models.dart';
 
 import '../../helpers/fake_inventory_api.dart';
@@ -100,6 +101,48 @@ void main() {
     expect(ref('transfer').path, '/inventory/transfers/x-1');
     expect(ref('sale').path, '/sales/x-1');
     expect(ref('adjustment').path, '/inventory/adjustments/x-1');
+  });
+
+  test('DocumentRef de una recepción de compra: ruta de su orden y texto '
+      '"RC-… (OC-…)"', () {
+    final ref = DocumentRef.fromJson({
+      'type': 'purchase_receipt',
+      'id': 'gr-1',
+      'folio': 'RC-MATRIZ-000001',
+      'purchaseOrder': {'id': 'po-1', 'folio': 'OC-MATRIZ-000001'},
+    });
+    expect(ref.purchaseOrderId, 'po-1');
+    expect(ref.purchaseOrderFolio, 'OC-MATRIZ-000001');
+    expect(ref.path, '/purchases/po-1');
+    expect(ref.label, 'RC-MATRIZ-000001 (OC-MATRIZ-000001)');
+    final adjustment = DocumentRef.fromJson({
+      'type': 'adjustment',
+      'id': 'adj-1',
+      'folio': 'AJ-000001',
+    });
+    expect(adjustment.purchaseOrderId, isNull);
+    expect(adjustment.label, 'AJ-000001');
+    expect(
+      MovementType.fromApi('purchase_receipt').label,
+      'Recepción de compra',
+    );
+  });
+
+  test('VariantOption.taxProfile: el de la API o null si no viene', () {
+    final base = {
+      'variant': {'id': 'v-1', 'name': 'Única', 'sku': 'S', 'isActive': true},
+      'product': {'id': 'p-1', 'name': 'P', 'isActive': true},
+      'unit': {'symbol': 'pza', 'precision': 0},
+      'primaryBarcode': null,
+      'onHand': '1',
+      'reserved': '0',
+      'available': '1',
+    };
+    expect(VariantOption.fromJson(base).taxProfile, isNull);
+    expect(
+      VariantOption.fromJson({...base, 'taxProfile': 'IVA_8'}).taxProfile,
+      TaxProfile.iva8,
+    );
   });
 
   test('kardex de ventas: "Venta" y "Cancelación de venta"', () {

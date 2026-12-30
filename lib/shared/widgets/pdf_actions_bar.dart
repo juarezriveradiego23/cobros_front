@@ -25,9 +25,14 @@ final rollPdfBuilderProvider = Provider<RollPdfBuilder>(
       ),
 );
 
+/// Genera los bytes de un documento de [PdfActionsBar.document].
+typedef PdfBytesBuilder = Future<Uint8List> Function({required bool compress});
+
 /// Compartir, Descargar PDF e Imprimir (si hay impresora y [allowPrint]) de un
-/// documento de rollo de 80 mm (ticket o corte, design §16.9). Los bytes se
-/// generan al montarse y otra vez solo si cambia [content] (así Compartir no
+/// documento de rollo de 80 mm (ticket o corte, design §16.9) o, con
+/// [PdfActionsBar.document], de cualquier documento con su [build] (la orden
+/// de compra en carta). Los bytes se generan al montarse y otra vez solo si
+/// cambia [document] (igualdad `==`; así Compartir no
 /// espera y conserva la activación del usuario); mientras tanto los botones
 /// de PDF muestran un indicador y están deshabilitados. Una generación que
 /// termina tarde se descarta. Las fallas se avisan con un `SnackBar` y la
@@ -35,13 +40,35 @@ final rollPdfBuilderProvider = Provider<RollPdfBuilder>(
 class PdfActionsBar extends ConsumerStatefulWidget {
   const PdfActionsBar({
     super.key,
-    required this.content,
+    required TicketContent content,
+    required this.keyPrefix,
+    this.allowPrint = true,
+    this.extraActions = const [],
+  }) : document =
+           content, // un parámetro sí es válido en un inicializador const
+       filename = null,
+       build = null;
+
+  /// Un documento que no es de rollo: [document] debe tener igualdad por
+  /// valor para no regenerar el PDF en cada `build`.
+  const PdfActionsBar.document({
+    super.key,
+    required this.document,
+    required String this.filename,
+    required PdfBytesBuilder this.build,
     required this.keyPrefix,
     this.allowPrint = true,
     this.extraActions = const [],
   });
 
-  final TicketContent content;
+  /// Constructor sin nombre: el [TicketContent].
+  final Object document;
+
+  /// Constructor sin nombre: `null` (se usa el del [TicketContent]).
+  final String? filename;
+
+  /// Constructor sin nombre: `null` (se usa `rollPdfBuilderProvider`).
+  final PdfBytesBuilder? build;
 
   /// Prefijo de las claves de los botones (`<prefijo>-share`, `-save`,
   /// `-print`).
@@ -71,8 +98,11 @@ class _PdfActionsBarState extends ConsumerState<PdfActionsBar> {
   @override
   void didUpdateWidget(PdfActionsBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.content != oldWidget.content) _generate();
+    if (widget.document != oldWidget.document) _generate();
   }
+
+  String get _filename =>
+      widget.filename ?? (widget.document as TicketContent).filename;
 
   Future<void> _checkPrinter() async {
     final exporter = ref.read(documentExporterProvider);
@@ -90,13 +120,20 @@ class _PdfActionsBarState extends ConsumerState<PdfActionsBar> {
   /// `build`) o desde un botón.
   Future<void> _generate() async {
     final generation = ++_generation;
-    final content = widget.content;
+    final document = widget.document;
     final compress = ref.read(pdfCompressionProvider);
-    final build = ref.read(rollPdfBuilderProvider);
+    // Con `build == null` solo se llega desde el constructor sin nombre, que
+    // exige un `TicketContent`.
+    final build =
+        widget.build ??
+        (({required compress}) => ref.read(rollPdfBuilderProvider)(
+          document as TicketContent,
+          compress: compress,
+        ));
     _bytes = null;
     _generating = true;
     try {
-      final bytes = await build(content, compress: compress);
+      final bytes = await build(compress: compress);
       if (!mounted || generation != _generation) return;
       setState(() {
         _bytes = bytes;
@@ -140,7 +177,7 @@ class _PdfActionsBarState extends ConsumerState<PdfActionsBar> {
   @override
   Widget build(BuildContext context) {
     final exporter = ref.watch(documentExporterProvider);
-    final filename = widget.content.filename;
+    final filename = _filename;
     final prefix = widget.keyPrefix;
     final busy = _generating;
     Widget icon(IconData data) => busy

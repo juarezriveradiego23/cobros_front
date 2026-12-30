@@ -77,6 +77,47 @@ void main() {
     expect(find.text('No hay reembolsos'), findsOneWidget);
   });
 
+  testWidgets('cada renglón muestra la referencia del pago original o "Sin '
+      'referencia" (NIT 1)', (tester) async {
+    await _open(
+      tester,
+      onList: (query) => FakeResponse(
+        200,
+        pageJson([
+          refundRowJson(),
+          refundRowJson(
+            id: 'r-3',
+            folio: 'MATRIZ-000126',
+            paymentReference: null,
+          ),
+        ]),
+      ),
+    );
+    final withReference = find.byKey(const Key('refund-row-r-1'));
+    expect(
+      find.descendant(
+        of: withReference,
+        matching: find.textContaining('Referencia del pago: SPEI 0042'),
+      ),
+      findsOneWidget,
+    );
+    final without = find.byKey(const Key('refund-row-r-3'));
+    expect(
+      find.descendant(
+        of: without,
+        matching: find.textContaining('Sin referencia'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: without,
+        matching: find.textContaining('Referencia del pago'),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('completar manda forma, referencia e Idempotency-Key; avisa y '
       'recarga', (tester) async {
     final backend = await _open(tester);

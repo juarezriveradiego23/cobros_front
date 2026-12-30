@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:cobros_front/app/router/app_router.dart';
 import 'package:cobros_front/features/auth/domain/auth_state.dart';
@@ -574,6 +575,165 @@ void main() {
         );
       }
     });
+  });
+
+  group('authRedirect de proveedores (design de compras §15.6)', () {
+    String? redirect(Set<String> permissions, String location) => authRedirect(
+      Authenticated(testUser(permissions: permissions)),
+      location,
+    );
+    const read = {'suppliers.read'};
+
+    test('sin suppliers.read todo /suppliers lleva al inicio', () {
+      for (final path in ['/suppliers', '/suppliers/new', '/suppliers/s-1']) {
+        expect(redirect({}, path), '/', reason: path);
+        expect(redirect({'suppliers.manage'}, path), '/', reason: path);
+      }
+    });
+
+    test('con suppliers.read pasan la lista y el proveedor; el alta exige '
+        'suppliers.manage', () {
+      expect(redirect(read, '/suppliers'), isNull);
+      expect(redirect(read, '/suppliers/s-1'), isNull);
+      expect(redirect(read, '/suppliers/new'), '/suppliers');
+      expect(redirect({...read, 'suppliers.manage'}, '/suppliers/new'), isNull);
+    });
+
+    test('sin sesión van a /login', () {
+      for (final path in ['/suppliers', '/suppliers/new', '/suppliers/s-1']) {
+        expect(authRedirect(const Unauthenticated(), path), '/login');
+      }
+    });
+  });
+
+  group('authRedirect de compras (design de compras §15.6)', () {
+    String? redirect(Set<String> permissions, String location) => authRedirect(
+      Authenticated(testUser(permissions: permissions)),
+      location,
+    );
+    const read = {'purchases.read'};
+    const costs = {'inventory.read', 'inventory.read_costs'};
+    const drafts = ['/purchases/new', '/purchases/po-1/edit'];
+
+    test('sin purchases.read todo /purchases lleva al inicio', () {
+      const others = {
+        'purchases.create',
+        'purchases.receive',
+        'purchases.receive_direct',
+        ...costs,
+      };
+      for (final path in ['/purchases', ...drafts, '/purchases/direct']) {
+        expect(redirect({}, path), '/', reason: path);
+        expect(redirect(others, path), '/', reason: path);
+      }
+    });
+
+    test('con purchases.read pasan la lista y el detalle', () {
+      expect(redirect(read, '/purchases'), isNull);
+      expect(redirect(read, '/purchases/po-1'), isNull);
+      expect(redirect({}, '/purchases/po-1'), '/');
+      expect(redirect({}, '/purchases/po-1/receive'), '/');
+    });
+
+    test(
+      'la recepción exige purchases.receive y si falta lleva al detalle',
+      () {
+        const path = '/purchases/po-1/receive';
+        expect(redirect(read, path), '/purchases/po-1');
+        expect(
+          redirect({...read, 'purchases.create', ...costs}, path),
+          '/purchases/po-1',
+        );
+        expect(redirect({...read, 'purchases.receive'}, path), isNull);
+      },
+    );
+
+    test('sin sesión todo /purchases va a /login', () {
+      for (final path in [
+        '/purchases',
+        '/purchases/new',
+        '/purchases/direct',
+        '/purchases/po-1',
+        '/purchases/po-1/edit',
+        '/purchases/po-1/receive',
+      ]) {
+        expect(
+          authRedirect(const Unauthenticated(), path),
+          '/login',
+          reason: path,
+        );
+      }
+    });
+
+    test('alta y edición del borrador exigen purchases.create, '
+        'inventory.read_costs e inventory.read', () {
+      for (final path in drafts) {
+        expect(redirect(read, path), '/purchases', reason: path);
+        expect(
+          redirect({...read, 'purchases.create', 'inventory.read'}, path),
+          '/purchases',
+          reason: '$path sin inventory.read_costs',
+        );
+        expect(
+          redirect({...read, 'purchases.create', 'inventory.read_costs'}, path),
+          '/purchases',
+          reason: '$path sin inventory.read',
+        );
+        expect(
+          redirect({...read, 'purchases.create', ...costs}, path),
+          isNull,
+          reason: path,
+        );
+      }
+    });
+
+    test('la recepción directa exige purchases.receive_direct con costos e '
+        'inventario', () {
+      const path = '/purchases/direct';
+      expect(
+        redirect({...read, 'purchases.create', ...costs}, path),
+        '/purchases',
+      );
+      expect(
+        redirect({...read, 'purchases.receive_direct', 'inventory.read'}, path),
+        '/purchases',
+      );
+      expect(
+        redirect({...read, 'purchases.receive_direct', ...costs}, path),
+        isNull,
+      );
+    });
+  });
+
+  testWidgets('el botón "Compras" aparece solo con purchases.read', (
+    tester,
+  ) async {
+    Future<void> pumpWith(Set<String> permissions) => pumpCobrosApp(
+      tester,
+      authOverrides(
+        FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+      ),
+    );
+    await pumpWith({'purchases.create', 'suppliers.read'});
+    expect(find.byKey(const Key('home-purchases')), findsNothing);
+    await pumpWith({'purchases.read'});
+    expect(find.byKey(const Key('home-purchases')), findsOneWidget);
+    expect(find.byKey(const Key('home-suppliers')), findsNothing);
+  });
+
+  testWidgets('el botón "Proveedores" aparece solo con suppliers.read', (
+    tester,
+  ) async {
+    Future<void> pumpWith(Set<String> permissions) => pumpCobrosApp(
+      tester,
+      authOverrides(
+        FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+      ),
+    );
+    await pumpWith({'suppliers.manage', 'purchases.create'});
+    expect(find.byKey(const Key('home-suppliers')), findsNothing);
+    await pumpWith({'suppliers.read'});
+    expect(find.byKey(const Key('home-suppliers')), findsOneWidget);
   });
 
   testWidgets('el inicio muestra los accesos de venta y caja según los '

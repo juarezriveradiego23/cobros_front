@@ -67,6 +67,7 @@ Map<String, dynamic> refundRowJson({
   String? completionMethod,
   String? completionReference,
   String? rejectionReason,
+  String? paymentReference = 'SPEI 0042',
 }) => {
   ...saleRefundJson(
     id: id,
@@ -84,7 +85,7 @@ Map<String, dynamic> refundRowJson({
   'createdBy': {'id': 'u-gerente', 'username': 'gerente'},
   'branch': {'id': 'b-1', 'name': 'Matriz'},
   'cashRegister': {'id': 'cr-1', 'name': 'Caja 1'},
-  'paymentReference': 'SPEI 0042',
+  'paymentReference': paymentReference,
   'completionNotes': null,
   'completedBy': null,
   'rejectedBy': null,
