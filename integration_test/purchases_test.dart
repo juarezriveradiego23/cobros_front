@@ -185,6 +185,19 @@ Finder _status(String label) => find.descendant(
   matching: find.text(label),
 );
 
+/// El detalle es un ListView perezoso: tras tocar un botón de abajo queda
+/// desplazado y el folio y el estado ya no están construidos. Sube al inicio.
+Future<void> _scrollDetailToTop(WidgetTester tester) async {
+  final status = find.byKey(const Key('purchase-status'));
+  if (_present(status)) return;
+  await tester.scrollUntilVisible(
+    status,
+    -300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Fila de [_sku] en [_warehouseCode], leída con la sesión de la app.
 Future<StockRow?> _sampleRow(ProviderContainer container) async {
   final page = await container
@@ -328,12 +341,16 @@ void main() {
     final error = find.byKey(const Key('purchase-error'));
     await _pumpUntil(
       tester,
-      () =>
-          (_present(_status('Autorizada')) && !_present(confirm)) ||
-          _present(error),
-      waitingFor: 'la orden $folio autorizada',
+      () => !_present(confirm) || _present(error),
+      waitingFor: 'el cierre de la confirmación de autorizar',
     );
     expect(error, findsNothing, reason: 'la API rechazó autorizar');
+    await _scrollDetailToTop(tester);
+    await _pumpUntil(
+      tester,
+      () => _present(_status('Autorizada')),
+      waitingFor: 'la orden $folio autorizada',
+    );
     await _logout(tester);
 
     // 3. El almacenista la recibe completa.
@@ -359,13 +376,21 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          (_present(_status('Recibida')) && !_present(confirm)) ||
+          (!_present(confirm) &&
+              !_present(receive) &&
+              _present(find.byKey(const Key('purchase-item-1')))) ||
           _present(receiveError) ||
           _present(lineError),
-      waitingFor: 'la orden $folio recibida',
+      waitingFor: 'el regreso al detalle de $folio',
     );
     expect(receiveError, findsNothing, reason: 'la API rechazó recibir');
     expect(lineError, findsNothing, reason: 'la API rechazó la partida');
+    await _scrollDetailToTop(tester);
+    await _pumpUntil(
+      tester,
+      () => _present(_status('Recibida')),
+      waitingFor: 'la orden $folio recibida',
+    );
 
     // 4. Existencias: +1; kardex: la recepción arriba con su folio RC-.
     await _backToHome(tester);
