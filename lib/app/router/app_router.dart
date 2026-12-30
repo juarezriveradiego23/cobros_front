@@ -32,8 +32,10 @@ import 'package:cobros_front/features/inventory/presentation/warehouses_page.dar
 import 'package:cobros_front/features/pos/presentation/pos_page.dart';
 import 'package:cobros_front/features/pos/presentation/sale_completed_page.dart';
 import 'package:cobros_front/features/purchases/domain/purchase_permissions.dart';
+import 'package:cobros_front/features/purchases/presentation/purchase_order_detail_page.dart';
 import 'package:cobros_front/features/purchases/presentation/purchase_order_form_page.dart';
 import 'package:cobros_front/features/purchases/presentation/purchase_orders_list_page.dart';
+import 'package:cobros_front/features/purchases/presentation/receive_purchase_page.dart';
 import 'package:cobros_front/features/sales/domain/sale_models.dart';
 import 'package:cobros_front/features/sales/presentation/pending_transfers_page.dart';
 import 'package:cobros_front/features/sales/presentation/refunds_page.dart';
@@ -256,10 +258,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 const PurchaseOrderFormPage(mode: PurchaseFormMode.direct),
           ),
           GoRoute(
-            path: ':id/edit',
-            builder: (context, state) => PurchaseOrderFormPage(
+            path: ':id',
+            builder: (context, state) => PurchaseOrderDetailPage(
               purchaseOrderId: state.pathParameters['id']!,
             ),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) => PurchaseOrderFormPage(
+                  purchaseOrderId: state.pathParameters['id']!,
+                ),
+              ),
+              GoRoute(
+                path: 'receive',
+                builder: (context, state) => ReceivePurchasePage(
+                  purchaseOrderId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -347,6 +363,13 @@ String? _purchasesRedirect(CurrentUser user, String location) {
   }
   if (location == '/purchases/direct' && !canReceiveDirect(user.permissions)) {
     return '/purchases';
+  }
+  final parts = location.split('/');
+  if (parts.length == 4 &&
+      parts[1] == 'purchases' &&
+      parts[3] == 'receive' &&
+      !user.can('purchases.receive')) {
+    return '/purchases/${parts[2]}';
   }
   return null;
 }

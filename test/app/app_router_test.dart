@@ -628,8 +628,41 @@ void main() {
       }
     });
 
-    test('con purchases.read pasa la lista', () {
+    test('con purchases.read pasan la lista y el detalle', () {
       expect(redirect(read, '/purchases'), isNull);
+      expect(redirect(read, '/purchases/po-1'), isNull);
+      expect(redirect({}, '/purchases/po-1'), '/');
+      expect(redirect({}, '/purchases/po-1/receive'), '/');
+    });
+
+    test(
+      'la recepción exige purchases.receive y si falta lleva al detalle',
+      () {
+        const path = '/purchases/po-1/receive';
+        expect(redirect(read, path), '/purchases/po-1');
+        expect(
+          redirect({...read, 'purchases.create', ...costs}, path),
+          '/purchases/po-1',
+        );
+        expect(redirect({...read, 'purchases.receive'}, path), isNull);
+      },
+    );
+
+    test('sin sesión todo /purchases va a /login', () {
+      for (final path in [
+        '/purchases',
+        '/purchases/new',
+        '/purchases/direct',
+        '/purchases/po-1',
+        '/purchases/po-1/edit',
+        '/purchases/po-1/receive',
+      ]) {
+        expect(
+          authRedirect(const Unauthenticated(), path),
+          '/login',
+          reason: path,
+        );
+      }
     });
 
     test('alta y edición del borrador exigen purchases.create, '
