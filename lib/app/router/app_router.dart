@@ -31,6 +31,9 @@ import 'package:cobros_front/features/inventory/presentation/transfers_list_page
 import 'package:cobros_front/features/inventory/presentation/warehouses_page.dart';
 import 'package:cobros_front/features/pos/presentation/pos_page.dart';
 import 'package:cobros_front/features/pos/presentation/sale_completed_page.dart';
+import 'package:cobros_front/features/purchases/domain/purchase_permissions.dart';
+import 'package:cobros_front/features/purchases/presentation/purchase_order_form_page.dart';
+import 'package:cobros_front/features/purchases/presentation/purchase_orders_list_page.dart';
 import 'package:cobros_front/features/sales/domain/sale_models.dart';
 import 'package:cobros_front/features/sales/presentation/pending_transfers_page.dart';
 import 'package:cobros_front/features/sales/presentation/refunds_page.dart';
@@ -239,6 +242,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/purchases',
+        builder: (context, state) => const PurchaseOrdersListPage(),
+        routes: [
+          // 'new' y 'direct' antes de ':id' para que no se tomen como id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const PurchaseOrderFormPage(),
+          ),
+          GoRoute(
+            path: 'direct',
+            builder: (context, state) =>
+                const PurchaseOrderFormPage(mode: PurchaseFormMode.direct),
+          ),
+          GoRoute(
+            path: ':id/edit',
+            builder: (context, state) => PurchaseOrderFormPage(
+              purchaseOrderId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         path: '/settings/ticket',
         builder: (context, state) => const TicketSettingsPage(),
       ),
@@ -312,6 +337,16 @@ String? _purchasesRedirect(CurrentUser user, String location) {
   if (isSuppliers && !user.can('suppliers.read')) return '/';
   if (location == '/suppliers/new' && !user.can('suppliers.manage')) {
     return '/suppliers';
+  }
+  final isPurchases =
+      location == '/purchases' || location.startsWith('/purchases/');
+  if (isPurchases && !user.can('purchases.read')) return '/';
+  if (_isDocumentForm(location, '/purchases') &&
+      !canEditPurchaseDraft(user.permissions)) {
+    return '/purchases';
+  }
+  if (location == '/purchases/direct' && !canReceiveDirect(user.permissions)) {
+    return '/purchases';
   }
   return null;
 }

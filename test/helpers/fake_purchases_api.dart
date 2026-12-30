@@ -1,7 +1,14 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/misc.dart';
 
 import 'package:cobros_front/core/network/dio_factory.dart';
+import 'package:cobros_front/features/inventory/data/inventory_api.dart';
+import 'package:cobros_front/features/inventory/data/warehouses_api.dart';
+import 'package:cobros_front/features/inventory/presentation/inventory_providers.dart';
 import 'package:cobros_front/features/purchases/data/purchases_api.dart';
+import 'package:cobros_front/features/purchases/presentation/purchases_providers.dart';
+import 'package:cobros_front/features/suppliers/data/suppliers_api.dart';
+import 'package:cobros_front/features/suppliers/presentation/suppliers_providers.dart';
 
 import 'fake_inventory_api.dart';
 import 'fake_suppliers_api.dart';
@@ -300,9 +307,32 @@ Map<String, dynamic> receiptOperationJson({
   ],
 };
 
+/// Opción de variante de compra: DEMOB-PIN-BL en `w-1` con IVA 16 %.
+Map<String, dynamic> purchaseVariantOptionJson({
+  String variantId = 'v-pin',
+  String sku = 'DEMOB-PIN-BL',
+  String productName = 'Pinza de electricista',
+  String symbol = 'pza',
+  int precision = 0,
+  String? taxProfile = 'IVA_16',
+}) => {
+  ...variantOptionJson(
+    variantId: variantId,
+    sku: sku,
+    productName: productName,
+    symbol: symbol,
+    precision: precision,
+    onHand: '6',
+  ),
+  'variant': variantRefJson(id: variantId, name: 'Única', sku: sku),
+  'taxProfile': taxProfile,
+};
+
 /// [PurchasesApi] real sobre un [RoutingHttpAdapter]; `GET` del listado y
-/// del detalle de `po-1` responden la orden de ejemplo en borrador. FEAT-005
-/// agrega `overrides` con `purchasesApiProvider`.
+/// del detalle de `po-1` responden la orden de ejemplo en borrador. El mismo
+/// adaptador atiende proveedores (`GET /suppliers` y `sup-1`), almacenes
+/// (`w-1` Principal de `b-1`) y las variantes de `w-1`, así que [overrides]
+/// cubre las pantallas de compras sin otro backend.
 class FakePurchasesBackend {
   FakePurchasesBackend() {
     dio.httpClientAdapter = adapter;
@@ -316,6 +346,26 @@ class FakePurchasesBackend {
         'GET',
         purchaseOrderPath('po-1'),
         (_) => FakeResponse(200, purchaseOrderDetailJson()),
+      )
+      ..on(
+        'GET',
+        SuppliersApi.path,
+        (_) => FakeResponse(200, pageJson([supplierSummaryJson()])),
+      )
+      ..on(
+        'GET',
+        supplierPath('sup-1'),
+        (_) => FakeResponse(200, supplierDetailJson()),
+      )
+      ..on(
+        'GET',
+        WarehousesApi.path,
+        (_) => FakeResponse(200, [warehouseInfoJson()]),
+      )
+      ..on(
+        'GET',
+        variantOptionsPath('w-1'),
+        (_) => FakeResponse(200, pageJson([purchaseVariantOptionJson()])),
       );
   }
 
@@ -332,4 +382,12 @@ class FakePurchasesBackend {
     keys.add(key);
     return key;
   }
+
+  List<Override> get overrides => [
+    purchasesApiProvider.overrideWithValue(api),
+    suppliersApiProvider.overrideWithValue(SuppliersApi(dio)),
+    inventoryApiProvider.overrideWithValue(InventoryApi(dio)),
+    warehousesApiProvider.overrideWithValue(WarehousesApi(dio)),
+    operationKeyGeneratorProvider.overrideWithValue(nextKey),
+  ];
 }
