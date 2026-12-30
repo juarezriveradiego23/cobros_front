@@ -259,6 +259,68 @@ void main() {
     });
   });
 
+  group('recepción de compra', () {
+    Future<void> openReceiptKardex(
+      WidgetTester tester,
+      Set<String> permissions,
+    ) async {
+      final backend = FakeInventoryBackend();
+      backend.adapter.on(
+        'GET',
+        _kardex,
+        (_) => FakeResponse(
+          200,
+          kardexPageJson(
+            items: [
+              kardexEntryJson(
+                id: 'm-5',
+                sequence: 5,
+                type: 'purchase_receipt',
+                quantity: '2',
+                onHandAfter: '26',
+                document: {
+                  'type': 'purchase_receipt',
+                  'id': 'gr-1',
+                  'folio': 'RC-MATRIZ-000001',
+                  'purchaseOrder': {'id': 'po-1', 'folio': 'OC-MATRIZ-000001'},
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      final container = await pumpCobrosApp(tester, [
+        ...authOverrides(
+          FakeAuthRepository(restoreUser: testUser(permissions: permissions)),
+        ),
+        ...backend.overrides,
+      ]);
+      container.read(appRouterProvider).go('/inventory/kardex/v-1/w-1');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"Recepción de compra" con "RC-… (OC-…)"; sin purchases.read '
+        'no es enlace', (tester) async {
+      await openReceiptKardex(tester, {'inventory.read'});
+      expect(find.text('Recepción de compra'), findsOneWidget);
+      expect(find.text('RC-MATRIZ-000001 (OC-MATRIZ-000001)'), findsOneWidget);
+      expect(find.byKey(const Key('kardex-document-m-5')), findsNothing);
+    });
+
+    testWidgets('con purchases.read el folio es un enlace', (tester) async {
+      await openReceiptKardex(tester, {'inventory.read', 'purchases.read'});
+      final link = find.byKey(const Key('kardex-document-m-5'));
+      expect(link, findsOneWidget);
+      expect(
+        find.descendant(
+          of: link,
+          matching: find.text('RC-MATRIZ-000001 (OC-MATRIZ-000001)'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('costo de lo vendido sin existencia', () {
     const sale = {'type': 'sale', 'id': 'sale-2', 'folio': 'MATRIZ-000002'};
     Map<String, dynamic> link(

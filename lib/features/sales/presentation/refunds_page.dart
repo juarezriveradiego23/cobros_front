@@ -245,6 +245,7 @@ class _RefundsPageState extends ConsumerState<RefundsPage> {
           subtitle: Text(
             '${_dateFormat.format(r.createdAt.toLocal())} · '
             '${r.cashRegisterName} · ${refundStatusText(r)}\n'
+            '${paymentReferenceText(r)}\n'
             'Motivo: ${r.reason}',
           ),
           isThreeLine: true,

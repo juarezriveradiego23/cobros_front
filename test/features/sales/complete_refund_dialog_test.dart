@@ -10,7 +10,10 @@ import '../../helpers/fake_sales_api.dart';
 const _next = Key('refund-complete-next');
 
 /// Abre el diálogo y devuelve una función que lee lo que devolvió al cerrar.
-Future<RefundCompletion? Function()> _open(WidgetTester tester) async {
+Future<RefundCompletion? Function()> _open(
+  WidgetTester tester, {
+  Map<String, dynamic>? refund,
+}) async {
   RefundCompletion? result;
   await tester.pumpWidget(
     MaterialApp(
@@ -19,7 +22,7 @@ Future<RefundCompletion? Function()> _open(WidgetTester tester) async {
           onPressed: () async {
             result = await CompleteRefundDialog.show(
               context,
-              refund: RefundRow.fromJson(refundRowJson()),
+              refund: RefundRow.fromJson(refund ?? refundRowJson()),
             );
           },
           child: const Text('abrir'),
@@ -55,6 +58,19 @@ void main() {
       reference: 'SPEI 77',
       notes: null,
     ));
+  });
+
+  testWidgets('bajo "Devolver \$…" va la referencia del pago original o "Sin '
+      'referencia" (NIT 1)', (tester) async {
+    await _open(tester);
+    expect(find.byKey(const Key('refund-payment-reference')), findsOneWidget);
+    expect(find.text('Referencia del pago: SPEI 0042'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(CompleteRefundDialog))).pop();
+    await tester.pumpAndSettle();
+
+    await _open(tester, refund: refundRowJson(paymentReference: null));
+    expect(find.text('Sin referencia'), findsOneWidget);
+    expect(find.textContaining('Referencia del pago'), findsNothing);
   });
 
   testWidgets('con efectivo la referencia es opcional y avisa que no mueve '

@@ -10,6 +10,15 @@ typedef RefundCompletion = ({
   String? notes,
 });
 
+/// Referencia del pago original del reembolso, completa (la ve quien tiene
+/// `payments.refund`): `Referencia del pago: SPEI 0042` o `Sin referencia`.
+String paymentReferenceText(RefundRow refund) {
+  final reference = refund.paymentReference?.trim();
+  return reference == null || reference.isEmpty
+      ? 'Sin referencia'
+      : 'Referencia del pago: $reference';
+}
+
 /// Captura cómo se devolvió un reembolso: transferencia de regreso (clave de
 /// rastreo obligatoria, hasta 64) o efectivo (referencia opcional), y una
 /// nota opcional (hasta 500). Cierra con [RefundCompletion]; el envío lo hace
@@ -65,6 +74,10 @@ class _CompleteRefundDialogState extends State<CompleteRefundDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Devolver ${formatMxn(refund.amount)}'),
+              Text(
+                paymentReferenceText(refund),
+                key: const Key('refund-payment-reference'),
+              ),
               const SizedBox(height: 12),
               SegmentedButton<RefundMethod>(
                 key: const Key('refund-method'),

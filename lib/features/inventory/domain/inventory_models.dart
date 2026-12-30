@@ -6,6 +6,7 @@ library;
 
 import 'package:decimal/decimal.dart';
 
+import 'package:cobros_front/features/catalog/domain/tax.dart';
 import 'package:cobros_front/features/inventory/domain/quantity.dart';
 
 /// Inicio y fin de los días locales [start] y [end] como instantes UTC con
@@ -83,7 +84,7 @@ enum MovementType {
   sale('sale', 'Venta'),
   saleCancellation('sale_cancellation', 'Cancelación de venta'),
   saleReturn('sale_return', 'Devolución de venta'),
-  purchaseReceipt('purchase_receipt', 'Compra'),
+  purchaseReceipt('purchase_receipt', 'Recepción de compra'),
   supplierReturn('supplier_return', 'Devolución a proveedor');
 
   const MovementType(this.apiValue, this.label);
@@ -422,6 +423,7 @@ class VariantOption {
     required this.reserved,
     required this.available,
     this.averageCost,
+    this.taxProfile,
   });
 
   factory VariantOption.fromJson(Map<String, dynamic> json) => VariantOption(
@@ -433,6 +435,10 @@ class VariantOption {
     reserved: quantityFromJson(json['reserved']),
     available: quantityFromJson(json['available']),
     averageCost: decimalOrNull(json['averageCost']),
+    taxProfile: switch (json['taxProfile']) {
+      final String value => TaxProfile.fromApi(value),
+      _ => null,
+    },
   );
 
   final VariantRef variant;
@@ -443,6 +449,10 @@ class VariantOption {
   final Decimal reserved;
   final Decimal available;
   final Decimal? averageCost;
+
+  /// Perfil de IVA del producto (tasa por defecto de una partida de compra);
+  /// `null` si la API no lo manda.
+  final TaxProfile? taxProfile;
 }
 
 typedef VariantOptionPage = InventoryPage<VariantOption>;
@@ -453,23 +463,43 @@ class DocumentRef {
     required this.type,
     required this.id,
     required this.folio,
+    this.purchaseOrderId,
+    this.purchaseOrderFolio,
   });
 
-  factory DocumentRef.fromJson(Map<String, dynamic> json) => DocumentRef(
-    type: json['type'] as String,
-    id: json['id'] as String,
-    folio: json['folio'] as String,
-  );
+  factory DocumentRef.fromJson(Map<String, dynamic> json) {
+    final order = json['purchaseOrder'] as Map<String, dynamic>?;
+    return DocumentRef(
+      type: json['type'] as String,
+      id: json['id'] as String,
+      folio: json['folio'] as String,
+      purchaseOrderId: order?['id'] as String?,
+      purchaseOrderFolio: order?['folio'] as String?,
+    );
+  }
 
-  /// `adjustment`, `transfer` o `sale` (también en `sale_cancellation`).
+  /// `adjustment`, `transfer`, `sale` (también en `sale_cancellation`) o
+  /// `purchase_receipt` (la recepción; [id] y [folio] son los de la
+  /// recepción y la orden va en [purchaseOrderId] y [purchaseOrderFolio]).
   final String type;
   final String id;
   final String folio;
+  final String? purchaseOrderId;
+  final String? purchaseOrderFolio;
 
-  /// Ruta de la app del documento.
+  bool get isPurchaseReceipt => type == 'purchase_receipt';
+
+  /// `RC-MATRIZ-000001 (OC-MATRIZ-000001)` en una recepción; si no, el folio.
+  String get label {
+    final order = purchaseOrderFolio;
+    return isPurchaseReceipt && order != null ? '$folio ($order)' : folio;
+  }
+
+  /// Ruta de la app del documento (la recepción abre su orden de compra).
   String get path => switch (type) {
     'transfer' => '/inventory/transfers/$id',
     'sale' => '/sales/$id',
+    'purchase_receipt' => '/purchases/$purchaseOrderId',
     _ => '/inventory/adjustments/$id',
   };
 }

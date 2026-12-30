@@ -228,8 +228,9 @@ class _KardexPageState extends ConsumerState<KardexPage> {
   }
 
   Widget _buildList(StockUnit unit, bool showCosts) {
-    final canOpenSales =
-        ref.watch(currentUserProvider)?.can('sales.read') ?? false;
+    final user = ref.watch(currentUserProvider);
+    final canOpenSales = user?.can('sales.read') ?? false;
+    final canOpenPurchases = user?.can('purchases.read') ?? false;
     if (_items.isEmpty) {
       if (_loading) return const Center(child: CircularProgressIndicator());
       return const Center(child: Text('Sin movimientos'));
@@ -260,6 +261,7 @@ class _KardexPageState extends ConsumerState<KardexPage> {
           unit: unit,
           showCosts: showCosts,
           canOpenSales: canOpenSales,
+          canOpenPurchases: canOpenPurchases,
         );
       },
     );
@@ -347,6 +349,7 @@ class _KardexRow extends StatelessWidget {
     required this.unit,
     required this.showCosts,
     required this.canOpenSales,
+    required this.canOpenPurchases,
   });
 
   final KardexEntry entry;
@@ -355,6 +358,9 @@ class _KardexRow extends StatelessWidget {
 
   /// `sales.read`: el folio de una venta abre su detalle.
   final bool canOpenSales;
+
+  /// `purchases.read`: el folio de una recepción abre su orden de compra.
+  final bool canOpenPurchases;
 
   @override
   Widget build(BuildContext context) {
@@ -371,14 +377,16 @@ class _KardexRow extends StatelessWidget {
           Flexible(child: Text(entry.type.label)),
           if (document != null) ...[
             const SizedBox(width: 8),
-            if (document.type != 'sale' || canOpenSales)
-              TextButton(
-                key: Key('kardex-document-${entry.id}'),
-                onPressed: () => context.push<Object?>(document.path),
-                child: Text(document.folio),
+            if (_canOpen(document, canOpenSales, canOpenPurchases))
+              Flexible(
+                child: TextButton(
+                  key: Key('kardex-document-${entry.id}'),
+                  onPressed: () => context.push<Object?>(document.path),
+                  child: Text(document.label),
+                ),
               )
             else
-              Text(document.folio),
+              Flexible(child: Text(document.label)),
           ],
         ],
       ),
@@ -418,6 +426,7 @@ class _KardexRow extends StatelessWidget {
                     owner: entry.id,
                     link: link,
                     canOpenSales: canOpenSales,
+                    canOpenPurchases: canOpenPurchases,
                   ),
               ],
             ),
@@ -432,6 +441,7 @@ class _KardexRow extends StatelessWidget {
                     owner: entry.id,
                     link: link,
                     canOpenSales: canOpenSales,
+                    canOpenPurchases: canOpenPurchases,
                   ),
                   Text(
                     '(${unit.format(link.quantity)} a '
@@ -456,24 +466,38 @@ class _KardexRow extends StatelessWidget {
   }
 }
 
+/// El folio de [document] abre su pantalla: la venta solo con `sales.read` y
+/// la recepción de compra solo con `purchases.read`.
+bool _canOpen(DocumentRef document, bool canOpenSales, bool canOpenPurchases) =>
+    switch (document.type) {
+      'sale' => canOpenSales,
+      'purchase_receipt' =>
+        canOpenPurchases && document.purchaseOrderId != null,
+      _ => true,
+    };
+
 /// Folio del documento del otro lado de una resolución de costo; abre el
-/// documento como el folio del renglón (la venta, solo con `sales.read`).
+/// documento como el folio del renglón (la venta, solo con `sales.read`; la
+/// recepción, solo con `purchases.read`).
 class _CostLinkButton extends StatelessWidget {
   const _CostLinkButton({
     required this.owner,
     required this.link,
     required this.canOpenSales,
+    required this.canOpenPurchases,
   });
 
   final String owner;
   final CostLink link;
   final bool canOpenSales;
+  final bool canOpenPurchases;
 
   @override
   Widget build(BuildContext context) {
     final document = link.document;
-    final label = document?.folio ?? link.type.label;
-    if (document == null || (document.type == 'sale' && !canOpenSales)) {
+    final label = document?.label ?? link.type.label;
+    if (document == null ||
+        !_canOpen(document, canOpenSales, canOpenPurchases)) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Text(label),
